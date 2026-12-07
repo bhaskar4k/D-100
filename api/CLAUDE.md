@@ -30,19 +30,35 @@ npm run start:job   # node dist/job.server.js
 
 Either process can run on its own. The API publishes to RabbitMQ queues; the job process consumes them, so without `dev:job` running, `Dataset/Process` and `DataCleaning/HandleMissingValue` enqueue but nothing picks the messages up.
 
-A `.env` file is required. Both processes throw at startup if any of these are missing: `RAW_UPLOAD_PATH`, `INGEST_UPLOAD_PATH`, `DOWNLOAD_TEMP_PATH`, `JWT_SECRET`, `ALLOW_ORIGIN`. DB/Redis/RabbitMQ have defaults.
+A `.env` file is required. The API server throws at startup if any of these are missing: `RAW_UPLOAD_PATH`, `INGEST_UPLOAD_PATH`, `DOWNLOAD_TEMP_PATH`, `JWT_SECRET`, `ALLOW_ORIGIN`. The job server needs the DB / Redis / RabbitMQ env (defaults exist) and the storage paths at runtime.
 
-Shared startup lives in [`src/Bootstrap.ts`](src/Bootstrap.ts): DB pool → Redis → RabbitMQ → storage folders → `CREATE TABLE IF NOT EXISTS` → idempotent seeds. Both servers call it; running it twice is safe because every DDL and every seeder is idempotent. Do not reorder these steps.
+Infra init is split per service:
+- [`src/service-initializer/ApiService.ts`](src/service-initializer/ApiService.ts) — DB → Redis → RabbitMQ → storage folders → `CREATE TABLE IF NOT EXISTS` → idempotent seeds.
+- [`src/service-initializer/JobService.ts`](src/service-initializer/JobService.ts) — DB → Redis → RabbitMQ only. The API server is the owner of schema and seeds; **the job server assumes the API has run at least once against the same DB and storage folders**. Starting the job process on a fresh DB with no API ever started will fail.
 
 After infra init, `api.server.ts` calls `app.listen(PORT)`. `job.server.ts` calls `RegisterWorkerJobs()` then `WorkerJobManager.StartAll()`; its `setInterval` timers keep the event loop alive and SIGINT/SIGTERM is handled by the manager.
+
+## Shipping a patch (on-prem)
+
+The two entry points bundle into one self-contained minified JS file each, under `patch-builder/output/{api,job}/`. Nothing from `src/` is shipped; dependencies are inlined by `@vercel/ncc`.
+
+```powershell
+npm install                        # one-time, pulls @vercel/ncc
+patch-builder\api.build.cmd        # -> patch-builder\output\api\index.js  + package.json + README.txt
+patch-builder\job.build.cmd        # -> patch-builder\output\job\index.js  + package.json + README.txt
+```
+
+Per-service `package.json` / `README.txt` live in [`patch-builder/templates/{api,job}/`](patch-builder/templates/) — the build scripts copy them verbatim. The output folder is gitignored. The client machine needs Node 20+, MySQL/Redis/RabbitMQ reachable, and Python 3.10+ with the `pyd-100` wheel installed; no `npm install` runs on the client.
 
 ## Layout
 
 ```
 src/
-  Bootstrap.ts               shared infra init (DB, Redis, RabbitMQ, storage, tables, seeds)
-  api.server.ts              HTTP entry — infra init + app.listen
-  job.server.ts              worker entry — infra init + RegisterWorkerJobs + StartAll
+  api.server.ts              HTTP entry — ApiService infra + app.listen
+  job.server.ts              worker entry — JobService infra + RegisterWorkerJobs + StartAll
+  service-initializer/
+    ApiService.ts            DB + Redis + RabbitMQ + storage + tables + seeds
+    JobService.ts            DB + Redis + RabbitMQ (no schema / no seeds)
   app.ts                     Express app + router mounts under /Api/*
   router/                    one file per feature; mounts JwtMiddleWare
   controller/                HTTP in/out, logging, status codes
