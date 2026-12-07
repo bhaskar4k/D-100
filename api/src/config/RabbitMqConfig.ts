@@ -7,8 +7,8 @@ import { RedisConnection } from "./RedisConfig";
 
 const Host = process.env.RABBITMQ_HOST || "localhost";
 const Port = Number(process.env.RABBITMQ_PORT) || 5672;
-const User = process.env.RABBITMQ_USER || "d100admin";
-const Password = process.env.RABBITMQ_PASSWORD || "d100_dev_password";
+const User = process.env.RABBITMQ_USER || "data_polish_admin";
+const Password = process.env.RABBITMQ_PASSWORD || "data_polish_dev_password";
 const VHost = process.env.RABBITMQ_VHOST || "/";
 
 const Url = `amqp://${encodeURIComponent(User)}:${encodeURIComponent(Password)}@${Host}:${Port}/${encodeURIComponent(VHost === "/" ? "" : VHost)}`;

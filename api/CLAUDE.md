@@ -14,7 +14,7 @@ Follow the cross-project rules in [`.claude/rules/`](../.claude/rules/README.md)
 
 ---
 
-REST API for D-100: auth, dataset lifecycle, uploads, data cleaning, download generation. MySQL + Redis + RabbitMQ + a Python helper package (`pyd-100`) called over stdin/stdout. Background workers run in a separate process (see `job.server.ts`).
+REST API for Data Polish: auth, dataset lifecycle, uploads, data cleaning, download generation. MySQL + Redis + RabbitMQ + a Python helper package (`data_polish`, under `/data-polish-py`) called over stdin/stdout. Background workers run in a separate process (see `job.server.ts`).
 
 ## Build and run
 
@@ -48,7 +48,7 @@ patch-builder\api.build.cmd        # -> patch-builder\output\api\index.js  + pac
 patch-builder\job.build.cmd        # -> patch-builder\output\job\index.js  + package.json + README.txt
 ```
 
-Per-service `package.json` / `README.txt` live in [`patch-builder/templates/{api,job}/`](patch-builder/templates/) — the build scripts copy them verbatim. The output folder is gitignored. The client machine needs Node 20+, MySQL/Redis/RabbitMQ reachable, and Python 3.10+ with the `pyd-100` wheel installed; no `npm install` runs on the client.
+Per-service `package.json` / `README.txt` live in [`patch-builder/templates/{api,job}/`](patch-builder/templates/) — the build scripts copy them verbatim. The output folder is gitignored. The client machine needs Node 20+, MySQL/Redis/RabbitMQ reachable, and Python 3.10+ with the `data_polish` wheel installed; no `npm install` runs on the client.
 
 ## Layout
 
@@ -114,12 +114,12 @@ src/
 ### Calling Python
 
 - All Python calls go through `python-manager/PythonManager.RunPython<T>(name, kwargs, timeoutMs?)`. It returns a `SuccessDto/ErrorDto`-shaped response and never throws for Python-side errors.
-- `pyd_100` exposes a fixed set of `@expose`'d functions — see `pyd-100/CLAUDE.md`. Changing the Python API means rebuilding and reinstalling the wheel; the installed copy in `site-packages` is what runs, not the source folder.
+- `data_polish` exposes a fixed set of `@expose`'d functions — see `data-polish-py/CLAUDE.md`. Changing the Python API means rebuilding and reinstalling the wheel; the installed copy in `site-packages` is what runs, not the source folder.
 - Node callers that wrap a file-mutating Python call in a DB transaction must honor the `.bak` rollback contract (see the atomic-file-writes shared rule).
 
 ## Adding a new feature
 
-1. New enum/entity if needed, matching shapes across `app/`, `api/`, `pyd-100/`.
+1. New enum/entity if needed, matching shapes across `app/`, `api/`, `data-polish-py/`.
 2. DAL script + runner if a new table.
 3. Business method on an existing class, or a new class.
 4. Controller that validates input, calls business, maps string-return to `ErrorDto`.

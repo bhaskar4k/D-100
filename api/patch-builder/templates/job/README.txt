@@ -1,9 +1,9 @@
-D-100 Job server (background workers)
-=====================================
+Data Polish Job server (background workers)
+===========================================
 
 What this is
 ------------
-A single self-contained JavaScript bundle (index.js) for the D-100 background-
+A single self-contained JavaScript bundle (index.js) for the Data Polish background-
 worker process. It consumes RabbitMQ queues that the API server publishes to
 and drives dataset processing, missing-value handling, and future async jobs.
 All Node dependencies are already inlined; no `npm install` is needed.
@@ -13,8 +13,8 @@ Runtime prerequisites
   - Node.js 20 or later
   - Same MySQL / Redis / RabbitMQ as the API server (reads/writes the same DB)
   - Same storage folders as the API (RAW_UPLOAD_PATH, INGEST_UPLOAD_PATH)
-  - Python 3.10+ on PATH, with the pyd-100 wheel installed:
-        python -m pip install --force-reinstall pyd_100-<version>-py3-none-any.whl
+  - Python 3.10+ on PATH, with the data_polish wheel installed:
+        python -m pip install --force-reinstall data_polish-<version>-py3-none-any.whl
 
 Required .env keys
 ------------------
@@ -46,7 +46,7 @@ the process exits cleanly.
 
 Pair with
 ---------
-  d-100-api   -- the HTTP API process that owns schema creation, seeding, and
+  data-polish-api   -- the HTTP API process that owns schema creation, seeding, and
                  message publishing. The API server must have run at least
                  once against this DB so that CREATE TABLE IF NOT EXISTS and
                  the idempotent seeds have populated the base tables.

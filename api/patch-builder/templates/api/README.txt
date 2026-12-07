@@ -1,9 +1,9 @@
-D-100 API server
-================
+Data Polish API server
+======================
 
 What this is
 ------------
-A single self-contained JavaScript bundle (index.js) for the D-100 HTTP API.
+A single self-contained JavaScript bundle (index.js) for the Data Polish HTTP API.
 All Node dependencies are already inlined; no `npm install` is needed on this
 machine.
 
@@ -13,8 +13,8 @@ Runtime prerequisites
   - MySQL reachable per .env (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME)
   - Redis reachable per .env (REDIS_URL)
   - RabbitMQ reachable per .env (RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST)
-  - Python 3.10+ on PATH, with the pyd-100 wheel installed:
-        python -m pip install --force-reinstall pyd_100-<version>-py3-none-any.whl
+  - Python 3.10+ on PATH, with the data_polish wheel installed:
+        python -m pip install --force-reinstall data_polish-<version>-py3-none-any.whl
   - Storage folders writable (RAW_UPLOAD_PATH, INGEST_UPLOAD_PATH, DOWNLOAD_TEMP_PATH)
 
 Required .env keys
@@ -54,7 +54,7 @@ and runs idempotent seeders. It is safe to restart at any time.
 
 Pair with
 ---------
-  d-100-job   -- the background worker process that consumes the RabbitMQ
+  data-polish-job   -- the background worker process that consumes the RabbitMQ
                  queues this server publishes to. The API accepts requests
                  without it, but dataset processing and missing-value handling
                  never advance until the job server is running.

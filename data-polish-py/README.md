@@ -1,18 +1,18 @@
-# pyd-100
+# data-polish-py
 
-Python package for D-100. It is built into a wheel and installed into the interpreter's
-`site-packages`; the Node API (`api/src/util/PythonBridge.ts`) then calls its functions.
+Python package for Data Polish. It is built into a wheel and installed into the interpreter's
+`site-packages`; the Node API (`api/src/python-manager/PythonBridge.ts`) then calls its functions.
 
 ## Layout
 
 ```
-pyd-100/
+data-polish-py/
   pyproject.toml
-  src/pyd_100/
+  src/data_polish/
     __init__.py     package + version
     registry.py     @expose decorator and the call() dispatcher
     functions.py    the functions Node can call  <-- add new ones here
-    __main__.py     `python -m pyd_100 ...` entry used by Node
+    __main__.py     `python -m data_polish ...` entry used by Node
 ```
 
 ## Build and install
@@ -22,7 +22,7 @@ From this folder:
 ```bash
 python -m pip install build
 python -m build --wheel
-python -m pip install --force-reinstall dist/pyd_100-*.whl
+python -m pip install --force-reinstall dist/data_polish-*.whl
 ```
 
 Re-run the last two commands after every change to the package (the installed copy in
@@ -31,14 +31,14 @@ Re-run the last two commands after every change to the package (the installed co
 Check the install:
 
 ```bash
-python -m pyd_100 list
-echo {} | python -m pyd_100 call ping
+python -m data_polish list
+echo {} | python -m data_polish call ping
 ```
 
 ## Adding a function
 
 ```python
-# src/pyd_100/functions.py
+# src/data_polish/functions.py
 @expose
 def my_function(path: str, limit: int = 10) -> dict:
     ...

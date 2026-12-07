@@ -6,7 +6,7 @@ Every function that rewrites a parquet (or any file the rest of the pipeline rea
 2. `os.replace(tmp, live)` — on POSIX and Windows this is atomic.
 3. On any exception before the replace, delete the `.tmp` and leave `live` untouched.
 
-Current implementations: `pyd-100/.../ingestion/FileWriter.py` (`DeleteColumnFromParquet`, `RenameColumnInParquet`, `SaveLazyFrameAsParquet` callers) and `pyd-100/.../processing/MissingValueHandler.py`.
+Current implementations: `data-polish-py/.../ingestion/FileWriter.py` (`DeleteColumnFromParquet`, `RenameColumnInParquet`, `SaveLazyFrameAsParquet` callers) and `data-polish-py/.../processing/MissingValueHandler.py`.
 
 ## The `.bak` rollback contract
 

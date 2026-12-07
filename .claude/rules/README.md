@@ -1,6 +1,6 @@
 # .claude/rules/
 
-Cross-project rules followed by every project in this repo (`app/`, `api/`, `pyd-100/`). Each file states one rule and the reason it exists — Claude needs the *why* so judgment calls go the right way.
+Cross-project rules followed by every project in this repo (`app/`, `api/`, `data-polish-py/`). Each file states one rule and the reason it exists — Claude needs the *why* so judgment calls go the right way.
 
 The project CLAUDE.md files import these at the top via `@../.claude/rules/<file>.md`. To add a rule, drop a new file here and add the import line to each project's CLAUDE.md.
 

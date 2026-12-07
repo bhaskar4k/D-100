@@ -418,7 +418,7 @@ export class DatasetService {
     }
 
 
-    // Validates ownership + processing state, then asks the pyd-100 side to write the download
+    // Validates ownership + processing state, then asks the data-polish-py side to write the download
     // artifact(s) into a dedicated scratch folder for this (user, dataset). Returns a plan the
     // UI uses to trigger the follow-up GET /Dataset/DownloadIngestedDataset/:datasetUid call.
     // Returns an error message when the dataset is missing, deleted, not processed, or when

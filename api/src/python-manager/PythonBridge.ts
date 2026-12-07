@@ -1,12 +1,12 @@
 import { spawn } from "child_process";
 
-// Calls the functions of the installed pyd-100 package (see /pyd-100).
-// Each call runs `python -m pyd_100 call <function>` with the arguments as JSON on stdin and
+// Calls the functions of the installed data-polish Python package (see /data-polish-py).
+// Each call runs `python -m data_polish call <function>` with the arguments as JSON on stdin and
 // reads one JSON document back from stdout.
 
 const PythonExecutable = process.env.PYTHON_EXECUTABLE || "python";
 const DefaultPythonTimeoutMs = Number(process.env.PYTHON_TIMEOUT_MS) || 60000;
-const PythonPackage = "pyd_100";
+const PythonPackage = "data_polish";
 
 
 export class PythonError extends Error {
@@ -77,7 +77,7 @@ function Parse<T>(Output: string): PythonResponse<T> {
 }
 
 
-// Call an @expose'd function of pyd-100 with keyword arguments.
+// Call an @expose'd function of the data-polish Python package with keyword arguments.
 // Resolves with the DTO the function produced (check `success`); it only throws PythonError when
 // Python itself can't be run (not found, timeout, unreadable output). TimeoutMs overrides
 // PYTHON_TIMEOUT_MS for one call (useful for long-running jobs like dataset processing).
@@ -85,7 +85,7 @@ export async function CallPython<T = unknown>(FunctionName: string, Kwargs: Reco
     return Parse<T>(await Run(["call", FunctionName], JSON.stringify(Kwargs), TimeoutMs));
 }
 
-// Names of the functions the installed pyd-100 package exposes.
+// Names of the functions the installed data-polish Python package exposes.
 export async function ListPythonFunctions(): Promise<string[]> {
     return (await Parse<string[]>(await Run(["list"], ""))).data;
 }
