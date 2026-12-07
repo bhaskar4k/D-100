@@ -45,15 +45,18 @@ if not exist "%NCC_BIN%" (
     if not "!NPM_RC!"=="0" (
         echo.
         echo npm install FAILED. Exit code: !NPM_RC!
+        pause
         exit /b !NPM_RC!
     )
 )
 if not exist "%NCC_BIN%" (
     echo @vercel/ncc is still missing after `npm install`. Is it in devDependencies?
+    pause
     exit /b 1
 )
 if not exist "%TSC_BIN%" (
     echo TypeScript compiler is still missing after `npm install`. Is it in devDependencies?
+    pause
     exit /b 1
 )
 
@@ -71,11 +74,13 @@ popd
 if not "!TSC_RC!"=="0" (
     echo.
     echo tsc FAILED. Exit code: !TSC_RC!
+    pause
     exit /b !TSC_RC!
 )
 if not exist "%COMPILED%" (
     echo.
     echo tsc did not produce %COMPILED%. Aborting.
+    pause
     exit /b 1
 )
 
@@ -88,11 +93,13 @@ popd
 if not "!RC!"=="0" (
     echo.
     echo BUILD FAILED during ncc step. Exit code: !RC!
+    pause
     exit /b !RC!
 )
 if not exist "%OUT%\index.js" (
     echo.
     echo BUILD FAILED. ncc exited 0 but %OUT%\index.js was not produced.
+    pause
     exit /b 1
 )
 
@@ -108,4 +115,6 @@ echo  Contents:
 dir /b "%OUT%"
 echo =============================================================================
 
+echo.
+pause
 endlocal
