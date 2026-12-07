@@ -13,7 +13,7 @@ Follow the cross-project rules in [`.claude/rules/`](../.claude/rules/README.md)
 
 ---
 
-Angular 19 standalone-component UI for D-100. Users upload CSV/Excel/Parquet, manage datasets, run data-cleaning jobs, and download results.
+Angular 19 standalone-component UI for Data Polish. Users upload CSV/Excel/Parquet, manage datasets, run data-cleaning jobs, and download results.
 
 ## Build and run
 
@@ -39,7 +39,7 @@ src/app/
   services/                one @Injectable per API feature
   models/                  DTO shapes that mirror the api/ responses
   enums/                   enums that mirror api/src/enum/ (see enum-contracts rule)
-  constants/commonConsts   ResponseTypeColor, JwtTokenKey ("D_100_JWT"), DateFormat
+  constants/commonConsts   ResponseTypeColor, JwtTokenKey ("DATA_POLISH_JWT"), DateFormat
   common/                  FileUtil, CommonUtil
   page-components/         route-level components (each in its own folder)
   page-components-shared/  reusable dialogs (CustomAlert, dataset-selection, preview-dataset, ...)
@@ -49,7 +49,7 @@ src/app/
 
 - **Standalone components only** — no NgModules. Pull dependencies into `imports: [...]`.
 - **Alerts go through `CustomAlertComponent`** opened on `MatDialog`, with `data: { text, type: ResponseTypeColor.* }`. Do not use `alert()`, `window.confirm`, or plain toasts.
-- **JWT token key** is the exported `JwtTokenKey` constant (`"D_100_JWT"`). Never hardcode the string.
+- **JWT token key** is the exported `JwtTokenKey` constant (`"DATA_POLISH_JWT"`). Never hardcode the string.
 - **API calls** go through the matching service in `services/`, never direct `HttpClient` from a component. Routes come from `Endpoints.*` in `endpoints/endpoint.ts`, prefixed with `GetBaseURL()`.
 - **Response handling**: every service returns `Observable<ApiResponseDto>`. Check `response.success` before using `response.data`; on `false`, show `response.message` through `CustomAlertComponent` with `ResponseTypeColor.ERROR`.
 - **Models and enums mirror the API** 1:1 by field name and enum value.

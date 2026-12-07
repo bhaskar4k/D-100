@@ -3,7 +3,7 @@ import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
 import { Logger } from "../log/Logger";
 
-// Common entry point for calling the pyd-100 Python package from anywhere in the API (business,
+// Common entry point for calling the data-polish Python package from anywhere in the API (business,
 // controllers, ...). It knows nothing about requests or responses: it calls Python and returns
 // Python's own output (a SuccessDto/ErrorDto-shaped response) straight away. If Python can't be run
 // at all, the failure is logged and an ErrorDto-shaped response is returned instead of throwing.
@@ -21,13 +21,13 @@ async function Safe<T>(Description: string, Call: () => Promise<PythonResponse<T
 }
 
 
-// Calls an @expose'd pyd-100 function with keyword arguments. TimeoutMs overrides the default
+// Calls an @expose'd data-polish function with keyword arguments. TimeoutMs overrides the default
 // PYTHON_TIMEOUT_MS for this single call (pass it for long-running jobs like dataset processing).
 export function RunPython<T = unknown>(FunctionName: string, Kwargs: Record<string, unknown> = {}, TimeoutMs?: number): Promise<PythonResponse<T>> {
     return Safe(`call '${FunctionName}'`, () => CallPython<T>(FunctionName, Kwargs, TimeoutMs));
 }
 
-// Lists the functions pyd-100 exposes.
+// Lists the functions the data-polish package exposes.
 export function ListPython(): Promise<PythonResponse<string[]>> {
     return Safe("list functions", async () => ({
         success: true,

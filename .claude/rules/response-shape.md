@@ -12,4 +12,4 @@ The HTTP status code the server sends back is **200** for both the happy path an
 
 **Why:** the Angular side (`JwtInterceptor` + every service subscription) checks `response.success` to decide what to show; pages assume a well-formed body is present on every reachable response. Returning HTTP 400 breaks that, and switching to thrown exceptions for validation would force every business method's caller to wrap it in try/catch.
 
-**How to apply:** new endpoints match `AuthenticationController.Login` for the pattern — validate, call business, map `string` to `ErrorDto`, map value to `SuccessDto`, outer `try`/`catch` logs and returns 500. Python helpers mirror the same shape via `SuccessDto` / `ErrorDto` in `pyd-100/src/pyd_100/dto/`.
+**How to apply:** new endpoints match `AuthenticationController.Login` for the pattern — validate, call business, map `string` to `ErrorDto`, map value to `SuccessDto`, outer `try`/`catch` logs and returns 500. Python helpers mirror the same shape via `SuccessDto` / `ErrorDto` in `data-polish-py/src/data_polish/dto/`.

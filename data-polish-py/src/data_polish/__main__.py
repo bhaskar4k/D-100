@@ -1,7 +1,7 @@
 """Command-line entry used by the Node API:
 
-    python -m pyd_100 list
-    python -m pyd_100 call <function>      (keyword arguments as a JSON object on stdin)
+    python -m data_polish list
+    python -m data_polish call <function>      (keyword arguments as a JSON object on stdin)
 
 Every invocation prints exactly one DTO-shaped JSON document to stdout, e.g.
     {"success": true,  "message": "...", "data": ..., "statusCode": 200}
@@ -34,7 +34,7 @@ def run(argv: list[str]) -> BaseDto:
 
         return call(argv[1], kwargs)
 
-    return ErrorDto(None, "Usage: python -m pyd_100 (list | call <function>)", 400)
+    return ErrorDto(None, "Usage: python -m data_polish (list | call <function>)", 400)
 
 
 def main(argv: list[str]) -> int:

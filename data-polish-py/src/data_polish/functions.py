@@ -15,7 +15,7 @@ from .registry import expose
 @expose
 def ping() -> BaseDto:
     """Health check: proves the package is installed and callable."""
-    return SuccessDto({"package": "pyd-100", "version": __version__}, "pong", HttpStatusCode.OK)
+    return SuccessDto({"package": "data-polish", "version": __version__}, "pong", HttpStatusCode.OK)
 
 
 @expose

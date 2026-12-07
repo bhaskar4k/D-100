@@ -1,4 +1,4 @@
-// Mirrors api/src/enum/DataType.ts and pyd-100/src/pyd_100/enums/data_type.py. The numeric
+// Mirrors api/src/enum/DataType.ts and data-polish-py/src/data_polish/enums/data_type.py. The numeric
 // values are the contract across all three layers: never renumber, only add.
 export enum DataType {
     Integer = 1,

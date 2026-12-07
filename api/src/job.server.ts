@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { WorkerJobManager } from "./worker-job/WorkerJobManager";
 import { RegisterWorkerJobs } from "./worker-job/WorkerJobRegistry";
+import { StartQueueStatusHttpServer } from "./worker-job/QueueStatusHttp";
 import { Logger } from "./log/Logger";
 import { InitializeJobInfrastructure } from "./service-initializer/JobService";
 
@@ -12,8 +13,8 @@ async function StartJobServer(): Promise<void> {
         RegisterWorkerJobs();
         await WorkerJobManager.StartAll();
 
-        // setInterval timers inside the jobs keep the event loop alive; SIGINT/SIGTERM is
-        // handled by WorkerJobManager so this process shuts down cleanly on ^C or `kill`.
+        StartQueueStatusHttpServer();
+
         console.log("✅ Job Server Running.");
         void Logger.Info("Job Server started.");
     } catch (error) {
