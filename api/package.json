@@ -4,9 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev:api": "tsx watch src/api.server.ts",
+    "dev:job": "tsx watch src/job.server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start:api": "node dist/api.server.js",
+    "start:job": "node dist/job.server.js"
   },
   "keywords": [],
   "author": "",
@@ -30,6 +32,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.5",
+    "@vercel/ncc": "^0.38.3",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

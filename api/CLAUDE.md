@@ -14,25 +14,51 @@ Follow the cross-project rules in [`.claude/rules/`](../.claude/rules/README.md)
 
 ---
 
-REST API for D-100: auth, dataset lifecycle, uploads, data cleaning, download generation, background workers. MySQL + Redis + RabbitMQ + a Python helper package (`pyd-100`) called over stdin/stdout.
+REST API for D-100: auth, dataset lifecycle, uploads, data cleaning, download generation. MySQL + Redis + RabbitMQ + a Python helper package (`pyd-100`) called over stdin/stdout. Background workers run in a separate process (see `job.server.ts`).
 
 ## Build and run
 
+Two independent processes — the HTTP API and the background-worker runner. Start them in separate terminals.
+
 ```powershell
-npm run dev         # tsx watch src/server.ts  (reads .env)
-npm run build       # tsc to dist/
-npm start           # node dist/server.js
+npm run dev:api     # tsx watch src/api.server.ts   (HTTP server on PORT, default 3000)
+npm run dev:job     # tsx watch src/job.server.ts   (background workers + queue consumers)
+npm run build       # tsc to dist/ (both entry points compile together)
+npm run start:api   # node dist/api.server.js
+npm run start:job   # node dist/job.server.js
 ```
 
-A `.env` file is required. The server throws at startup if any of these are missing: `RAW_UPLOAD_PATH`, `INGEST_UPLOAD_PATH`, `DOWNLOAD_TEMP_PATH`, `JWT_SECRET`, `ALLOW_ORIGIN`. DB/Redis/RabbitMQ have defaults.
+Either process can run on its own. The API publishes to RabbitMQ queues; the job process consumes them, so without `dev:job` running, `Dataset/Process` and `DataCleaning/HandleMissingValue` enqueue but nothing picks the messages up.
 
-Startup sequence in `src/server.ts`: DB pool → Redis → RabbitMQ → storage folders → create tables → seed tables → register worker jobs → start jobs → listen. Do not reorder; later steps depend on earlier ones.
+A `.env` file is required. The API server throws at startup if any of these are missing: `RAW_UPLOAD_PATH`, `INGEST_UPLOAD_PATH`, `DOWNLOAD_TEMP_PATH`, `JWT_SECRET`, `ALLOW_ORIGIN`. The job server needs the DB / Redis / RabbitMQ env (defaults exist) and the storage paths at runtime.
+
+Infra init is split per service:
+- [`src/service-initializer/ApiService.ts`](src/service-initializer/ApiService.ts) — DB → Redis → RabbitMQ → storage folders → `CREATE TABLE IF NOT EXISTS` → idempotent seeds.
+- [`src/service-initializer/JobService.ts`](src/service-initializer/JobService.ts) — DB → Redis → RabbitMQ only. The API server is the owner of schema and seeds; **the job server assumes the API has run at least once against the same DB and storage folders**. Starting the job process on a fresh DB with no API ever started will fail.
+
+After infra init, `api.server.ts` calls `app.listen(PORT)`. `job.server.ts` calls `RegisterWorkerJobs()` then `WorkerJobManager.StartAll()`; its `setInterval` timers keep the event loop alive and SIGINT/SIGTERM is handled by the manager.
+
+## Shipping a patch (on-prem)
+
+The two entry points bundle into one self-contained minified JS file each, under `patch-builder/output/{api,job}/`. Nothing from `src/` is shipped; dependencies are inlined by `@vercel/ncc`.
+
+```powershell
+npm install                        # one-time, pulls @vercel/ncc
+patch-builder\api.build.cmd        # -> patch-builder\output\api\index.js  + package.json + README.txt
+patch-builder\job.build.cmd        # -> patch-builder\output\job\index.js  + package.json + README.txt
+```
+
+Per-service `package.json` / `README.txt` live in [`patch-builder/templates/{api,job}/`](patch-builder/templates/) — the build scripts copy them verbatim. The output folder is gitignored. The client machine needs Node 20+, MySQL/Redis/RabbitMQ reachable, and Python 3.10+ with the `pyd-100` wheel installed; no `npm install` runs on the client.
 
 ## Layout
 
 ```
 src/
-  server.ts                  bootstrap sequence
+  api.server.ts              HTTP entry — ApiService infra + app.listen
+  job.server.ts              worker entry — JobService infra + RegisterWorkerJobs + StartAll
+  service-initializer/
+    ApiService.ts            DB + Redis + RabbitMQ + storage + tables + seeds
+    JobService.ts            DB + Redis + RabbitMQ (no schema / no seeds)
   app.ts                     Express app + router mounts under /Api/*
   router/                    one file per feature; mounts JwtMiddleWare
   controller/                HTTP in/out, logging, status codes
