@@ -14,25 +14,35 @@ Follow the cross-project rules in [`.claude/rules/`](../.claude/rules/README.md)
 
 ---
 
-REST API for D-100: auth, dataset lifecycle, uploads, data cleaning, download generation, background workers. MySQL + Redis + RabbitMQ + a Python helper package (`pyd-100`) called over stdin/stdout.
+REST API for D-100: auth, dataset lifecycle, uploads, data cleaning, download generation. MySQL + Redis + RabbitMQ + a Python helper package (`pyd-100`) called over stdin/stdout. Background workers run in a separate process (see `job.server.ts`).
 
 ## Build and run
 
+Two independent processes — the HTTP API and the background-worker runner. Start them in separate terminals.
+
 ```powershell
-npm run dev         # tsx watch src/server.ts  (reads .env)
-npm run build       # tsc to dist/
-npm start           # node dist/server.js
+npm run dev:api     # tsx watch src/api.server.ts   (HTTP server on PORT, default 3000)
+npm run dev:job     # tsx watch src/job.server.ts   (background workers + queue consumers)
+npm run build       # tsc to dist/ (both entry points compile together)
+npm run start:api   # node dist/api.server.js
+npm run start:job   # node dist/job.server.js
 ```
 
-A `.env` file is required. The server throws at startup if any of these are missing: `RAW_UPLOAD_PATH`, `INGEST_UPLOAD_PATH`, `DOWNLOAD_TEMP_PATH`, `JWT_SECRET`, `ALLOW_ORIGIN`. DB/Redis/RabbitMQ have defaults.
+Either process can run on its own. The API publishes to RabbitMQ queues; the job process consumes them, so without `dev:job` running, `Dataset/Process` and `DataCleaning/HandleMissingValue` enqueue but nothing picks the messages up.
 
-Startup sequence in `src/server.ts`: DB pool → Redis → RabbitMQ → storage folders → create tables → seed tables → register worker jobs → start jobs → listen. Do not reorder; later steps depend on earlier ones.
+A `.env` file is required. Both processes throw at startup if any of these are missing: `RAW_UPLOAD_PATH`, `INGEST_UPLOAD_PATH`, `DOWNLOAD_TEMP_PATH`, `JWT_SECRET`, `ALLOW_ORIGIN`. DB/Redis/RabbitMQ have defaults.
+
+Shared startup lives in [`src/Bootstrap.ts`](src/Bootstrap.ts): DB pool → Redis → RabbitMQ → storage folders → `CREATE TABLE IF NOT EXISTS` → idempotent seeds. Both servers call it; running it twice is safe because every DDL and every seeder is idempotent. Do not reorder these steps.
+
+After infra init, `api.server.ts` calls `app.listen(PORT)`. `job.server.ts` calls `RegisterWorkerJobs()` then `WorkerJobManager.StartAll()`; its `setInterval` timers keep the event loop alive and SIGINT/SIGTERM is handled by the manager.
 
 ## Layout
 
 ```
 src/
-  server.ts                  bootstrap sequence
+  Bootstrap.ts               shared infra init (DB, Redis, RabbitMQ, storage, tables, seeds)
+  api.server.ts              HTTP entry — infra init + app.listen
+  job.server.ts              worker entry — infra init + RegisterWorkerJobs + StartAll
   app.ts                     Express app + router mounts under /Api/*
   router/                    one file per feature; mounts JwtMiddleWare
   controller/                HTTP in/out, logging, status codes

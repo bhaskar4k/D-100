@@ -3,8 +3,8 @@ import { WorkerJobManager } from "./WorkerJobManager";
 import { DatasetProcessingTick } from "./jobs/DatasetProcessingJob";
 import { MissingValueHandlingTick } from "./jobs/MissingValueHandlingJob";
 
-// Register every background job the API should run here. Called once from server.ts before
-// StartAll. Each Register call takes (name, intervalMs, task, runImmediately?).
+// Register every background job the API should run here. Called once from job.server.ts
+// before StartAll. Each Register call takes (name, intervalMs, task, runImmediately?).
 export function RegisterWorkerJobs(): void {
     console.log("=====================================================");
     console.log(" Started :: Registering Worker Jobs\n");
