@@ -1,12 +1,5 @@
+import { QueueStatus } from "../entity/ProcessingEntity";
 import { Logger } from "../log/Logger";
-
-
-export interface QueueStatus {
-    displayName: string;
-    inQueue: number;
-    processing: number;
-    maxParallel: number;
-}
 
 
 const JobStatusUrl = `http://${process.env.JOB_HTTP_HOST || "127.0.0.1"}:${Number(process.env.JOB_HTTP_PORT) || 3100}/${process.env.JOB_STATUS_ENDPOINT || 'queue-status'}`;

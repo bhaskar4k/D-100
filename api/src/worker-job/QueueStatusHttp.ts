@@ -2,14 +2,7 @@ import http from "http";
 import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
 import { QueueRegistry } from "./QueueRegistry";
 import { Logger } from "../log/Logger";
-
-
-export interface QueueStatus {
-    displayName: string;
-    inQueue: number;
-    processing: number;
-    maxParallel: number;
-}
+import { QueueStatus } from "../entity/ProcessingEntity";
 
 
 const JobHttpHost = process.env.JOB_HTTP_HOST || "127.0.0.1";
