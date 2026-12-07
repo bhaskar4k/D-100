@@ -1,5 +1,5 @@
 @echo off
-REM Rebuild the pyd-100 wheel and reinstall it into the active Python env.
+REM Rebuild the data_polish wheel and reinstall it into the active Python env.
 REM Run from anywhere: the script changes to its own folder first.
 
 setlocal
@@ -18,7 +18,7 @@ if errorlevel 1 goto :fail
 
 echo.
 echo === [3/3] Install wheel ===
-for %%f in (dist\pyd_100-*.whl) do (
+for %%f in (dist\data_polish-*.whl) do (
     python -m pip install --force-reinstall "%%f"
     if errorlevel 1 goto :fail
     goto :done
@@ -29,12 +29,12 @@ goto :fail
 
 :done
 echo.
-echo pyd-100 built and installed successfully.
+echo data_polish built and installed successfully.
 endlocal
 exit /b 0
 
 :fail
 echo.
-echo pyd-100 build failed.
+echo data_polish build failed.
 endlocal
 exit /b 1
