@@ -5,10 +5,6 @@ import { Logger } from "./log/Logger";
 import { InitializeJobInfrastructure } from "./service-initializer/JobService";
 
 
-// Background-worker process. Owns every registered WorkerJob (DatasetProcessing,
-// MissingValueHandling, Heartbeat, ...) and consumes from the RabbitMQ queues the API server
-// publishes to. Started independently of api.server.ts; the two processes share DB, Redis
-// and the storage folders but neither depends on the other being up.
 async function StartJobServer(): Promise<void> {
     try {
         await InitializeJobInfrastructure();
