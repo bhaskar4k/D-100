@@ -31,6 +31,8 @@ Required .env keys
   DATASET_PROCESSING_TIMEOUT_MS   default 1800000
   DATASET_PROCESSING_MAX_PARALLEL default 5
   MISSING_VALUE_HANDLING_MAX_PARALLEL default 5
+  JOB_HTTP_HOST                   default 127.0.0.1  (bind address for /queue-status)
+  JOB_HTTP_PORT                   default 3100       (port the API proxies for queue status)
 
 Running
 -------

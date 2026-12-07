@@ -1,6 +1,5 @@
-import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
-import { QueueRegistry } from "../worker-job/QueueRegistry";
 import { Logger } from "../log/Logger";
+
 
 export interface QueueStatus {
     displayName: string;
@@ -10,39 +9,31 @@ export interface QueueStatus {
 }
 
 
+const JobStatusUrl = `http://${process.env.JOB_HTTP_HOST || "127.0.0.1"}:${Number(process.env.JOB_HTTP_PORT) || 3100}/${process.env.JOB_STATUS_ENDPOINT || 'queue-status'}`;
+
+const JobStatusTimeoutMs = Number(process.env.JOB_STATUS_TIMEOUT_MS) || 3000;
+
+
 export class ProcessingService {
-    // Snapshot of every registered RabbitMQ queue the worker-job layer owns. For each queue it
-    // reports `inQueue` (ready messages waiting in the broker) and `processing` (jobs currently
-    // being handled by this worker, capped at maxParallel by the job's own semaphore).
-    //
-    // The queue list comes from QueueRegistry rather than env vars so new queues wire in
-    // automatically when their jobs are added.
     static async GetQueueStatus(): Promise<QueueStatus[]> {
-        const channel = GetRabbitMqChannel();
-        const descriptors = QueueRegistry.GetAll();
-        const results: QueueStatus[] = [];
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), JobStatusTimeoutMs);
 
-        for (const Q of descriptors) {
-            let inQueue = 0;
+        try {
+            const response = await fetch(JobStatusUrl, { signal: controller.signal });
 
-            try {
-                // assertQueue is idempotent (durable:true matches how the jobs create it) and
-                // returns messageCount, so this is safe to call on a fresh server where the
-                // queue has not been touched yet.
-                const info = await channel.assertQueue(Q.QueueName, { durable: true });
-                inQueue = info.messageCount;
-            } catch (error) {
-                await Logger.Error(`GetQueueStatus: assertQueue failed for '${Q.QueueName}'.`, error);
+            if (!response.ok) {
+                await Logger.Error(`GetQueueStatus: job returned HTTP ${response.status} from ${JobStatusUrl}.`);
+                return [];
             }
 
-            results.push({
-                displayName: Q.DisplayName,
-                inQueue,
-                processing: Q.GetProcessingCount(),
-                maxParallel: Q.MaxParallel
-            });
+            const data = await response.json();
+            return Array.isArray(data) ? (data as QueueStatus[]) : [];
+        } catch (error) {
+            await Logger.Error(`GetQueueStatus: could not reach job server at ${JobStatusUrl}.`, error);
+            return [];
+        } finally {
+            clearTimeout(timer);
         }
-
-        return results;
     }
 }

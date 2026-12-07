@@ -36,6 +36,8 @@ Required .env keys
   UPLOAD_FILE_NAME               default UploadedFile
   PYTHON_EXECUTABLE              default "python"
   PYTHON_TIMEOUT_MS              default 60000
+  JOB_STATUS_URL                 default http://127.0.0.1:3100/queue-status
+  JOB_STATUS_TIMEOUT_MS          default 3000
   DATASET_PROCESSING_TIMEOUT_MS  default 1800000
   AUTO_DELETION_TIME_IN_DAYS     default 30
   TOP_N_ROW_DATASET_PREVIEW      default 1000

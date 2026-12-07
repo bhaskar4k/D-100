@@ -101,9 +101,9 @@ src/
 
 ### Background jobs and queues
 
-- Jobs are registered once in `WorkerJobRegistry.ts`. The manager starts them after bootstrap.
+- Jobs are registered once in `WorkerJobRegistry.ts` inside the **job process**. The manager starts them after bootstrap. The API process never imports these modules, so `QueueRegistry` is populated only in the job.
 - Each job consumer wraps the work in a module-level `Semaphore` to cap parallelism. The outer `WorkerJob` also suppresses overlapping ticks.
-- Each queue is registered in `QueueRegistry` so `/Api/Processing/GetQueueStatus` can report "N of M".
+- The job process exposes `GET /queue-status` on `JOB_HTTP_HOST:JOB_HTTP_PORT` (defaults `127.0.0.1:3100`) via [`worker-job/QueueStatusHttp.ts`](src/worker-job/QueueStatusHttp.ts). The API's [`ProcessingService.GetQueueStatus`](src/business/ProcessingService.ts) proxies that endpoint using `fetch(JOB_STATUS_URL)`; the UI never talks to the job directly. When the job is down, the proxy returns `[]` so the Processing page renders "no queues" instead of a 500.
 - On message failure, `nack(msg, false, false)` — don't requeue poisoned messages; the DB row is already flipped to `FAILED` inside the handler's own catch.
 
 ### Storage and quota
