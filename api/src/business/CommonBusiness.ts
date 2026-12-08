@@ -1,7 +1,9 @@
+import { validate as IsValidUuid } from "uuid";
 import { ConnectionPool } from "../data-access-layer/database";
 import { RedisConnection } from "../config/RedisConfig";
 import { UserData } from "../entity/AuthenticationEntity";
 import { MenuItem, MenuRow } from "../entity/CommonEntity";
+import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
 import { MenuAccessType } from "../enum/CommonEnum";
 import { Logger } from "../log/Logger";
 import { GetMenuCacheKey } from "../util/CacheKeyUtil";
@@ -81,5 +83,34 @@ export class UserBusiness {
         }
 
         return rootMenus;
+    }
+
+
+    // Returns the dataset's numeric id when it exists, is active and belongs to the user;
+    // otherwise returns an error message for the caller to send back.
+    static async ResolveDatasetOwnership(DatasetUid: string, UserId: number): Promise<number | string> {
+        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
+            return "A valid dataset identifier is required.";
+        }
+
+        const pool = await ConnectionPool;
+
+        const [ownerRows] = await pool.query<DatasetOwnerIdRow[]>(
+            `SELECT id, created_by
+             FROM T_DATASET
+             WHERE dataset_uid = ? AND is_active = 1
+             LIMIT 1`,
+            [DatasetUid]
+        );
+
+        if (ownerRows.length === 0) {
+            return "Dataset not found.";
+        }
+
+        if (Number(ownerRows[0].created_by) !== Number(UserId)) {
+            return "You do not have access to this dataset.";
+        }
+
+        return Number(ownerRows[0].id);
     }
 }

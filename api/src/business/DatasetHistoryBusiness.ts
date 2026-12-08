@@ -1,11 +1,10 @@
-import { validate as IsValidUuid } from "uuid";
 import { ConnectionPool } from "../data-access-layer/database";
 import {
     DatasetHistoryRow,
     MissingValueHandlingHistoryItem,
-    DatasetOwnerIdRow,
     StrategyNameRow
 } from "../entity/DatasetHistoryEntity";
+import { UserBusiness } from "./CommonBusiness";
 import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { SafeJsonParse } from "../util/JsonUtil";
 import {
@@ -14,33 +13,6 @@ import {
 } from "../util/audit/MissingValueHandling";
 import { NormalizeColumnState } from "../util/audit/Common";
 import { ColumnStateEntity } from "../entity/audit/Common";
-
-
-async function ResolveDatasetOwnership(DatasetUid: string, UserId: number): Promise<number | string> {
-    if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-        return "A valid dataset identifier is required.";
-    }
-
-    const pool = await ConnectionPool;
-
-    const [ownerRows] = await pool.query<DatasetOwnerIdRow[]>(
-        `SELECT id, created_by
-         FROM T_DATASET
-         WHERE dataset_uid = ? AND is_active = 1
-         LIMIT 1`,
-        [DatasetUid]
-    );
-
-    if (ownerRows.length === 0) {
-        return "Dataset not found.";
-    }
-
-    if (Number(ownerRows[0].created_by) !== Number(UserId)) {
-        return "You do not have access to this dataset.";
-    }
-
-    return Number(ownerRows[0].id);
-}
 
 
 export class DatasetHistoryBusiness {
@@ -53,7 +25,7 @@ export class DatasetHistoryBusiness {
         UserId: number,
         DatasetUid: string
     ): Promise<MissingValueHandlingHistoryItem[] | string> {
-        const datasetIdOrError = await ResolveDatasetOwnership(DatasetUid, UserId);
+        const datasetIdOrError = await UserBusiness.ResolveDatasetOwnership(DatasetUid, UserId);
         if (typeof datasetIdOrError === "string") {
             return datasetIdOrError;
         }
