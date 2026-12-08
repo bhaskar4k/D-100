@@ -1,6 +1,6 @@
 import { validate as IsValidUuid } from "uuid";
 import { ConnectionPool } from "../data-access-layer/database";
-import { RedisConnection } from "../config/RedisConfig";
+import { RedisCaching } from "../caching/RedisCaching";
 import { UserData } from "../entity/AuthenticationEntity";
 import { MenuItem, MenuRow } from "../entity/CommonEntity";
 import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
@@ -16,12 +16,10 @@ export class CommonBusiness {
     static async DoGetMenu(User: UserData): Promise<MenuItem[]> {
         const isAuthenticated = User.auth === true;
         const cacheKey = GetMenuCacheKey(isAuthenticated);
-        const redis = await RedisConnection;
-
         // Cache lookup never fails the request: a Redis blip just falls through to the DB and
         // tries to repopulate below.
         try {
-            const cached = await redis.get(cacheKey);
+            const cached = await RedisCaching.Get(cacheKey);
             if (cached) {
                 return JSON.parse(cached) as MenuItem[];
             }
@@ -77,7 +75,7 @@ export class CommonBusiness {
         // Cache write is best-effort: the caller already has a valid menu, so a failed SET
         // just means the next request will rebuild from the DB again.
         try {
-            await redis.set(cacheKey, JSON.stringify(rootMenus));
+            await RedisCaching.Add(cacheKey, JSON.stringify(rootMenus));
         } catch (error) {
             await Logger.Error(`Menu cache write failed for '${cacheKey}'.`, error);
         }

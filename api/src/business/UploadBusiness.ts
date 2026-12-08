@@ -2,7 +2,7 @@ import fs from "fs/promises";
 import path from "path";
 import { ResultSetHeader } from "mysql2";
 import { v7 as uuidv7, validate as IsValidUuid } from "uuid";
-import { RedisConnection } from "../config/RedisConfig";
+import { RedisCaching } from "../caching/RedisCaching";
 import { ConnectionPool } from "../data-access-layer/database";
 import { FileUploadStatus } from "../enum/FileUploadStatus";
 import { GetAllowedExtensions } from "../util/UploadUtil";
@@ -38,8 +38,7 @@ async function GetSession(UploadId: string, UserId: string): Promise<UploadSessi
         return null;
     }
 
-    const redis = await RedisConnection;
-    const raw = await redis.get(SessionKey(UploadId));
+    const raw = await RedisCaching.Get(SessionKey(UploadId));
 
     if (!raw) {
         return null;
@@ -112,8 +111,7 @@ export class UploadBusiness {
 
         const session: UploadSession = { userId: UserId, extension, fileSize: FileSize, chunkSize: ChunkSize, totalChunks };
 
-        const redis = await RedisConnection;
-        await redis.set(SessionKey(uploadId), JSON.stringify(session), { EX: UploadSessionTtlSeconds });
+        await RedisCaching.Add(SessionKey(uploadId), JSON.stringify(session), UploadSessionTtlSeconds);
 
         await Logger.Info(`Upload initiated: ${uploadId} (${path.parse(FileName).name}${extension}, ${FileSize} bytes, ${totalChunks} chunks).`, UserId);
 
@@ -147,9 +145,7 @@ export class UploadBusiness {
             await handle.close();
         }
 
-        const redis = await RedisConnection;
-        await redis.sAdd(ChunksKey(UploadId), String(Index));
-        await redis.expire(ChunksKey(UploadId), UploadSessionTtlSeconds);
+        await RedisCaching.AddToSet(ChunksKey(UploadId), String(Index), UploadSessionTtlSeconds);
 
         const pool = await ConnectionPool;
         await pool.execute(
@@ -169,8 +165,7 @@ export class UploadBusiness {
             return "Upload session not found or expired.";
         }
 
-        const redis = await RedisConnection;
-        const received = await redis.sCard(ChunksKey(UploadId));
+        const received = await RedisCaching.CountSet(ChunksKey(UploadId));
 
         if (received !== session.totalChunks) {
             return `Upload incomplete. Received ${received} of ${session.totalChunks} chunks.`;
@@ -192,7 +187,7 @@ export class UploadBusiness {
             [FileUploadStatus.COMPLETED, UploadId]
         );
 
-        await redis.del([SessionKey(UploadId), ChunksKey(UploadId)]);
+        await RedisCaching.Delete([SessionKey(UploadId), ChunksKey(UploadId)]);
 
         await Logger.Info(`Upload completed: ${UploadId} (${session.fileSize} bytes).`, UserId);
 
