@@ -13,6 +13,7 @@ import {
 } from "../util/audit/MissingValueHandling";
 import { NormalizeColumnState } from "../util/audit/Common";
 import { ColumnStateEntity } from "../entity/audit/Common";
+import { Status } from "../enum/CommonEnum";
 
 
 export class DatasetHistoryBusiness {
@@ -25,7 +26,7 @@ export class DatasetHistoryBusiness {
         UserId: number,
         DatasetUid: string
     ): Promise<MissingValueHandlingHistoryItem[] | string> {
-        const datasetIdOrError = await UserBusiness.ResolveDatasetOwnership(DatasetUid, UserId);
+        const datasetIdOrError = await UserBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
             return datasetIdOrError;
         }

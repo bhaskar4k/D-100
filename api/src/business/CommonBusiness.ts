@@ -4,7 +4,7 @@ import { RedisConnection } from "../config/RedisConfig";
 import { UserData } from "../entity/AuthenticationEntity";
 import { MenuItem, MenuRow } from "../entity/CommonEntity";
 import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
-import { MenuAccessType } from "../enum/CommonEnum";
+import { MenuAccessType, Status } from "../enum/CommonEnum";
 import { Logger } from "../log/Logger";
 import { GetMenuCacheKey } from "../util/CacheKeyUtil";
 
@@ -88,7 +88,7 @@ export class UserBusiness {
 
     // Returns the dataset's numeric id when it exists, is active and belongs to the user;
     // otherwise returns an error message for the caller to send back.
-    static async ResolveDatasetOwnership(DatasetUid: string, UserId: number): Promise<number | string> {
+    static async ResolveDatasetOwnership(DatasetUid: string, UserId: number, IsActive: Status): Promise<number | string> {
         if (!DatasetUid || !IsValidUuid(DatasetUid)) {
             return "A valid dataset identifier is required.";
         }
@@ -98,9 +98,9 @@ export class UserBusiness {
         const [ownerRows] = await pool.query<DatasetOwnerIdRow[]>(
             `SELECT id, created_by
              FROM T_DATASET
-             WHERE dataset_uid = ? AND is_active = 1
+             WHERE dataset_uid = ? AND is_active = ?
              LIMIT 1`,
-            [DatasetUid]
+            [DatasetUid, IsActive]
         );
 
         if (ownerRows.length === 0) {
