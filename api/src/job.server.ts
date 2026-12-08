@@ -15,7 +15,6 @@ async function StartJobServer(): Promise<void> {
 
         StartQueueStatusHttpServer();
 
-        console.log("✅ Job Server Running.");
         void Logger.Info("Job Server started.");
     } catch (error) {
         console.error("❌ Job Server failed to start:", error);

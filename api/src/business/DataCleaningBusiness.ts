@@ -1,4 +1,3 @@
-import { validate as IsValidUuid } from "uuid";
 import { ConnectionPool } from "../data-access-layer/database";
 import {
     MissingValueReplacementStrategyItem,
@@ -12,7 +11,8 @@ import {
 import { DataType, NUMERIC_TYPES, ORDERED_TYPES, ANY_SCALAR_TYPES } from "../enum/DataType";
 import { MissingValueReplacementStrategy } from "../enum/MissingValueReplacementStrategyEnum";
 import { DatasetProcessingStatus } from "../enum/DatasetProcessingStatus";
-import { TrueFalse } from "../enum/CommonEnum";
+import { Status, TrueFalse } from "../enum/CommonEnum";
+import { CommonBusiness } from "./CommonBusiness";
 import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
 
 const MissingValueHandlingQueue = process.env.RABBITMQ_MISSING_VALUE_HANDLING_QUEUE_NAME || "MISSING_VALUE_HANDLING";
@@ -68,8 +68,9 @@ export class DataCleaningBusiness {
         const strategyId = Number(Request?.strategyId);
         const constantValueRaw = Request?.constantValue ?? null;
 
-        if (!datasetUid || !IsValidUuid(datasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(datasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         if (!Number.isFinite(columnId) || columnId <= 0) {
@@ -85,20 +86,12 @@ export class DataCleaningBusiness {
         const [datasetRows] = await pool.query<DatasetUidRow[]>(
             `SELECT id, dataset_uid, created_by, is_processed, processing_status
              FROM T_DATASET
-             WHERE dataset_uid = ? AND is_active = 1
+             WHERE dataset_uid = ?
              LIMIT 1`,
             [datasetUid]
         );
 
-        if (datasetRows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = datasetRows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
 
         if (dataset.is_processed !== TrueFalse.True) {
             return "Dataset has not been processed yet.";

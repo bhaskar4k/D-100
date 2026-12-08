@@ -1,10 +1,10 @@
 import { RowDataPacket } from "mysql2";
+import { NormalizedColumnStateEntity } from "./audit/Common";
 
 export interface DatasetHistoryRow extends RowDataPacket {
     id: number;
     dataset_id: number;
     action_type: string;
-    column_id: number;
     column_name: string | null;
     previous_state: string;
     current_state: string;
@@ -19,10 +19,9 @@ export interface DatasetHistoryRow extends RowDataPacket {
 export interface MissingValueHandlingHistoryItem {
     id: number;
     actionType: string;
-    columnId: number;
     columnName: string | null;
-    previousState: unknown;
-    currentState: unknown;
+    previousState: NormalizedColumnStateEntity | null;
+    currentState: NormalizedColumnStateEntity | null;
     extraData: unknown;
     replacement_strategy_name: string | null;
     isActive: number;
@@ -32,6 +31,7 @@ export interface MissingValueHandlingHistoryItem {
 export interface DatasetOwnerIdRow extends RowDataPacket {
     id: number;
     created_by: number;
+    is_active: number;
 }
 
 export interface StrategyNameRow extends RowDataPacket {

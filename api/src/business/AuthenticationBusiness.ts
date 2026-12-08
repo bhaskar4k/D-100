@@ -2,7 +2,7 @@ import { ResultSetHeader, RowDataPacket } from "mysql2";
 import { ConnectionPool } from "../data-access-layer/database";
 import jwt from "jsonwebtoken";
 import { v7 as uuidv7 } from "uuid";
-import { RedisConnection } from "../config/RedisConfig";
+import { RedisCaching } from "../caching/RedisCaching";
 import { JwtSecret, JwtExpiresInSeconds } from "../config/JwtConfig";
 import { LoginResult, UserExistsRow, UserLoginRow } from "../entity/AuthenticationEntity";
 import { UserStatus } from "../enum/UserEnum";
@@ -165,8 +165,7 @@ export class AuthenticationBusiness {
                 { expiresIn: JwtExpiresInSeconds }
             );
 
-            const redis = await RedisConnection;
-            await redis.set(SessionId, JwtToken, { EX: JwtExpiresInSeconds });
+            await RedisCaching.Add(SessionId, JwtToken, JwtExpiresInSeconds);
 
             await Logger.Info(`User logged in: ${email}`, user.id);
 

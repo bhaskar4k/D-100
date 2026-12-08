@@ -7,7 +7,7 @@ const JobStatusUrl = `http://${process.env.JOB_HTTP_HOST || "127.0.0.1"}:${Numbe
 const JobStatusTimeoutMs = Number(process.env.JOB_STATUS_TIMEOUT_MS) || 3000;
 
 
-export class ProcessingService {
+export class ProcessingBusiness {
     static async GetQueueStatus(): Promise<QueueStatus[]> {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), JobStatusTimeoutMs);

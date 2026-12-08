@@ -47,7 +47,7 @@ export const Endpoints = {
         HandleMissingValue: "DataCleaning/HandleMissingValue",
     },
     DatasetHistory: {
-        GetHistory: "DatasetHistory/GetHistory",
+        GetColumnHistory: "DatasetHistory/GetColumnHistory",
     },
     UserStorage: {
         GetDetails: "UserStorage/GetDetails",

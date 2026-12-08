@@ -24,7 +24,7 @@ export class EditDatasetNameComponent {
   readonly MaxLength = 255;
 
   // Characters disallowed in a filename on disk. Mirror of the API's validator in
-  // DatasetService.UpdateName so the user sees the problem before submitting.
+  // DatasetBusiness.UpdateName so the user sees the problem before submitting.
   private readonly InvalidChars = /[\\/:*?"<>|]/;
 
   constructor(

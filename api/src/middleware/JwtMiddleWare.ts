@@ -1,7 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { validate as IsValidUuid, version as UuidVersion } from "uuid";
-import { RedisConnection } from "../config/RedisConfig";
+import { RedisCaching } from "../caching/RedisCaching";
 import { JwtSecret } from "../config/JwtConfig";
 import { UserData } from "../entity/AuthenticationEntity";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
@@ -33,8 +33,7 @@ async function ResolveUser(req: Request): Promise<ResolveResult> {
         return { error: "Invalid session." };
     }
 
-    const redis = await RedisConnection;
-    const JwtToken = await redis.get(GetSessionKey(SessionUuid));
+    const JwtToken = await RedisCaching.Get(GetSessionKey(SessionUuid));
 
     if (!JwtToken) {
         return { error: "Session expired or not found." };

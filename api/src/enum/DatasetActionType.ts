@@ -1,0 +1,9 @@
+export enum DatasetActionType {
+    UPLOAD = "UPLOAD",
+    DUPLICATE_HANDLING = "DUPLICATE_HANDLING",
+}
+
+export enum DatasetColumnActionType {
+    MISSING_VALUE_HANDLING = "MISSING_VALUE_HANDLING",
+    DUPLICATE_HANDLING = "DUPLICATE_HANDLING",
+}
