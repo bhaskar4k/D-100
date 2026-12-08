@@ -6,17 +6,18 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog } from '@angular/material/dialog';
 import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs';
-import { DatasetSelectionComponent } from '../../../page-components-shared/dataset-selection/dataset-selection.component';
-import { KeyValuePairViewerComponent } from '../../../page-components-shared/key-value-pair-viewer/key-value-pair-viewer.component';
-import { PreviewDatasetComponent, PreviewDatasetDialogData } from '../../../page-components-shared/preview-dataset/preview-dataset.component';
-import { CustomAlertComponent } from '../../../page-components-shared/custom-alert/custom-alert.component';
-import { DatasetItem } from '../../../models/dataset.model';
+
 import {
-  DatasetHistoryActionType,
+  DatasetColumnActionType,
   MissingValueHandlingHistoryItem
-} from '../../../models/dataset-history.model';
-import { DatasetHistoryService } from '../../../services/dataset-history.service';
-import { DateFormat, ResponseTypeColor } from '../../../constants/commonConsts';
+} from '../../../../models/dataset-history.model';
+import { DatasetHistoryService } from '../../../../services/dataset-history.service';
+import { DateFormat, ResponseTypeColor } from '../../../../constants/commonConsts';
+import { DatasetSelectionComponent } from '../../../../page-components-shared/dataset-selection/dataset-selection.component';
+import { KeyValuePairViewerComponent } from '../../../../page-components-shared/key-value-pair-viewer/key-value-pair-viewer.component';
+import { DatasetItem } from '../../../../models/dataset.model';
+import { PreviewDatasetComponent, PreviewDatasetDialogData } from '../../../../page-components-shared/preview-dataset/preview-dataset.component';
+import { CustomAlertComponent } from '../../../../page-components-shared/custom-alert/custom-alert.component';
 
 @Component({
   selector: 'app-history-missing-value-handling',
@@ -151,7 +152,7 @@ export class HistoryMissingValueHandlingComponent implements OnInit, OnDestroy {
     this.historySubscription?.unsubscribe();
 
     this.historySubscription = this.historyService
-      .GetHistory(datasetUid, DatasetHistoryActionType.MissingValueHandling)
+      .GetColumnHistory(datasetUid, DatasetColumnActionType.MissingValueHandling)
       .subscribe({
         next: response => {
           this.MatProgressBar = false;

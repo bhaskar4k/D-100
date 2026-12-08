@@ -8,6 +8,7 @@ import { Logger } from "../../log/Logger";
 import { BuildRawFilePath, BuildIngestFilePath } from "../../util/UploadUtil";
 import { SafeGetFileSize } from "../../util/FileUtil";
 import { QueueRegistry } from "../QueueRegistry";
+import { Semaphore } from "../../entity/Semaphore";
 
 const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
 const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
@@ -47,36 +48,7 @@ interface FileMetadata {
 }
 
 
-// Caps how many datasets process concurrently across ticks. State is module-level so a slot held
-// by a job launched on tick N is still held when tick N+1 fires.
-class Semaphore {
-    private Available: number;
-    private readonly Waiters: Array<() => void> = [];
-
-    constructor(private readonly Max: number) {
-        this.Available = Max;
-    }
-
-    async Acquire(): Promise<void> {
-        if (this.Available > 0) {
-            this.Available -= 1;
-            return;
-        }
-        await new Promise<void>((Resolve) => this.Waiters.push(Resolve));
-    }
-
-    Release(): void {
-        const Next = this.Waiters.shift();
-        if (Next) {
-            Next();
-            return;
-        }
-        if (this.Available < this.Max) {
-            this.Available += 1;
-        }
-    }
-}
-
+// Caps how many datasets process concurrently across ticks.
 const ProcessingSemaphore = new Semaphore(MaxParallelProcessing);
 
 

@@ -2,12 +2,14 @@ import fs from "fs/promises";
 import path from "path";
 import { ResultSetHeader } from "mysql2";
 import { v7 as uuidv7, validate as IsValidUuid } from "uuid";
-import { RedisConnection } from "../config/RedisConfig";
+import { RedisCaching } from "../caching/RedisCaching";
 import { ConnectionPool } from "../data-access-layer/database";
 import { FileUploadStatus } from "../enum/FileUploadStatus";
 import { GetAllowedExtensions } from "../util/UploadUtil";
 import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
+import { DatasetActionType } from "../enum/DatasetActionType";
+import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
 
 const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
 
@@ -38,8 +40,7 @@ async function GetSession(UploadId: string, UserId: string): Promise<UploadSessi
         return null;
     }
 
-    const redis = await RedisConnection;
-    const raw = await redis.get(SessionKey(UploadId));
+    const raw = await RedisCaching.Get(SessionKey(UploadId));
 
     if (!raw) {
         return null;
@@ -57,7 +58,7 @@ export class UploadBusiness {
     }
 
 
-    static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult> {
+    static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult | null> {
         const extension = path.extname(FileName).toLowerCase();
         const uploadId = uuidv7();
         const totalChunks = Math.ceil(FileSize / ChunkSize);
@@ -72,7 +73,7 @@ export class UploadBusiness {
         try {
             await connection.beginTransaction();
 
-            await connection.execute(
+            const [insertResult] = await connection.execute<ResultSetHeader>(
                 `INSERT INTO T_DATASET
                     (dataset_uid, filename, extension, filesize, status, created_by, initiated_on)
                  VALUES (?, ?, ?, ?, ?, ?, NOW(3))`,
@@ -91,6 +92,15 @@ export class UploadBusiness {
                 // over it — just surface it so an operator can backfill the row.
                 await Logger.Info(`User ${UserId} has no T_USER_STORAGE row; used_storage not updated.`, UserId);
             }
+
+            const datasetId = insertResult.insertId;
+
+            await connection.execute(
+                `INSERT INTO T_DATASET_HISTORY
+                    (dataset_id, action_type, action_message)
+                 VALUES (?, ?, ?)`,
+                [datasetId, DatasetActionType.UPLOAD, "Dataset upload initiated."]
+            );
 
             await connection.commit();
         } catch (error) {
@@ -112,8 +122,7 @@ export class UploadBusiness {
 
         const session: UploadSession = { userId: UserId, extension, fileSize: FileSize, chunkSize: ChunkSize, totalChunks };
 
-        const redis = await RedisConnection;
-        await redis.set(SessionKey(uploadId), JSON.stringify(session), { EX: UploadSessionTtlSeconds });
+        await RedisCaching.Add(SessionKey(uploadId), JSON.stringify(session), UploadSessionTtlSeconds);
 
         await Logger.Info(`Upload initiated: ${uploadId} (${path.parse(FileName).name}${extension}, ${FileSize} bytes, ${totalChunks} chunks).`, UserId);
 
@@ -147,9 +156,7 @@ export class UploadBusiness {
             await handle.close();
         }
 
-        const redis = await RedisConnection;
-        await redis.sAdd(ChunksKey(UploadId), String(Index));
-        await redis.expire(ChunksKey(UploadId), UploadSessionTtlSeconds);
+        await RedisCaching.AddToSet(ChunksKey(UploadId), String(Index), UploadSessionTtlSeconds);
 
         const pool = await ConnectionPool;
         await pool.execute(
@@ -169,8 +176,7 @@ export class UploadBusiness {
             return "Upload session not found or expired.";
         }
 
-        const redis = await RedisConnection;
-        const received = await redis.sCard(ChunksKey(UploadId));
+        const received = await RedisCaching.CountSet(ChunksKey(UploadId));
 
         if (received !== session.totalChunks) {
             return `Upload incomplete. Received ${received} of ${session.totalChunks} chunks.`;
@@ -183,16 +189,55 @@ export class UploadBusiness {
         }
 
         const pool = await ConnectionPool;
-        await pool.execute(
-            `UPDATE T_DATASET
-             SET status = ?,
-                 upload_completed_on = NOW(3),
-                 uploading_time = TIMESTAMPDIFF(MICROSECOND, initiated_on, NOW(3)) DIV 1000
-             WHERE dataset_uid = ?`,
-            [FileUploadStatus.COMPLETED, UploadId]
-        );
+        const connection = await pool.getConnection();
 
-        await redis.del([SessionKey(UploadId), ChunksKey(UploadId)]);
+        try {
+            await connection.beginTransaction();
+
+            const [updateResult] = await connection.execute<ResultSetHeader>(
+                `UPDATE T_DATASET
+                 SET status = ?,
+                    upload_completed_on = NOW(3),
+                    uploading_time = TIMESTAMPDIFF(MICROSECOND, initiated_on, NOW(3)) DIV 1000
+                 WHERE dataset_uid = ?`,
+                [FileUploadStatus.COMPLETED, UploadId]
+            );
+
+            if (updateResult.affectedRows === 0) {
+                await connection.rollback();
+                return "Dataset not found.";
+            }
+
+            const [ownerRows] = await connection.query<DatasetOwnerIdRow[]>(
+                `SELECT id, created_by, is_active
+                 FROM T_DATASET
+                 WHERE dataset_uid = ?
+                 LIMIT 1`,
+                [UploadId]
+            );
+
+            if (ownerRows.length === 0) {
+                throw new Error("Dataset not found.");
+            }
+
+            const dataset = ownerRows[0];
+
+            await connection.execute(
+                `INSERT INTO T_DATASET_HISTORY
+                 (dataset_id, action_type, action_message)
+                 VALUES (?, ?, ?)`,
+                [dataset.id, DatasetActionType.UPLOAD, "Dataset upload completed."]
+            );
+
+            await connection.commit();
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
+
+        await RedisCaching.Delete([SessionKey(UploadId), ChunksKey(UploadId)]);
 
         await Logger.Info(`Upload completed: ${UploadId} (${session.fileSize} bytes).`, UserId);
 

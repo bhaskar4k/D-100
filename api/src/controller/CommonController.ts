@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { UserBusiness } from "../business/CommonBusiness";
+import { CommonBusiness } from "../business/CommonBusiness";
 import { SuccessDto } from "../dto/SuccessDto";
 import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
@@ -12,7 +12,7 @@ export class CommonController {
         try {
             await Logger.Info("GetMenu -> Called", req.UserData?.id);
 
-            const menu: MenuItem[] = await UserBusiness.DoGetMenu(req.UserData!);
+            const menu: MenuItem[] = await CommonBusiness.DoGetMenu(req.UserData!);
 
             res.status(HttpStatusCode.OK).json(new SuccessDto(menu, "Menu retrieved successfully.", HttpStatusCode.OK));
         } catch (error) {

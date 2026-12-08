@@ -4,7 +4,7 @@ import { ConnectionPool } from "../../data-access-layer/database";
 import { GetRabbitMqChannel } from "../../config/RabbitMqConfig";
 import { DatasetProcessingStatus } from "../../enum/DatasetProcessingStatus";
 import { TrueFalse } from "../../enum/CommonEnum";
-import { DatasetHistoryActionType } from "../../enum/DatasetHistoryActionType";
+import { DatasetColumnActionType } from "../../enum/DatasetActionType";
 import { RunPython } from "../../python-manager/PythonManager";
 import { Logger } from "../../log/Logger";
 import { BuildIngestFilePath } from "../../util/UploadUtil";
@@ -12,6 +12,7 @@ import { SafeGetFileSize } from "../../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../../util/StorageAccountingUtil";
 import { MissingValueHandlingQueuePayload } from "../../entity/DataCleaningEntity";
 import { QueueRegistry } from "../QueueRegistry";
+import { Semaphore } from "../../entity/Semaphore";
 import { ColumnMetadata, HandleMissingValuePythonResponse } from "../../entity/DataCleaningEntity";
 import {
     BuildColumnStateFromMetadata,
@@ -38,36 +39,7 @@ if (!INGEST_UPLOAD_PATH) {
 
 
 
-// Caps how many missing-value handling jobs process concurrently across ticks. State is
-// module-level so a slot held by a job launched on tick N is still held when tick N+1 fires.
-class Semaphore {
-    private Available: number;
-    private readonly Waiters: Array<() => void> = [];
-
-    constructor(private readonly Max: number) {
-        this.Available = Max;
-    }
-
-    async Acquire(): Promise<void> {
-        if (this.Available > 0) {
-            this.Available -= 1;
-            return;
-        }
-        await new Promise<void>((Resolve) => this.Waiters.push(Resolve));
-    }
-
-    Release(): void {
-        const Next = this.Waiters.shift();
-        if (Next) {
-            Next();
-            return;
-        }
-        if (this.Available < this.Max) {
-            this.Available += 1;
-        }
-    }
-}
-
+// Caps how many missing-value handling jobs process concurrently across ticks.
 const ProcessingSemaphore = new Semaphore(MaxParallelProcessing);
 
 
@@ -111,7 +83,7 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 }
 
 
-// Writes the column's fresh metadata, the dataset's final status, a T_DATASET_HISTORY row
+// Writes the column's fresh metadata, the dataset's final status, a T_DATASET_COLUMN_HISTORY row
 // capturing the before/after column state, and (via ApplyIngestedSizeChange) the new
 // T_DATASET.filesize plus the owner's used_storage delta — all in one DB transaction, so a
 // partial failure never leaves one of these updated while the others are not.
@@ -182,12 +154,12 @@ async function CommitSuccess(
         const extraData = BuildMissingValueHandlingExtraData(StrategyEnum, ConstantValue);
 
         await connection.execute(
-            `INSERT INTO T_DATASET_HISTORY
+            `INSERT INTO T_DATASET_COLUMN_HISTORY
                 (dataset_id, action_type, column_id, previous_state, current_state, extra_data)
              VALUES (?, ?, ?, ?, ?, ?)`,
             [
                 DatasetId,
-                DatasetHistoryActionType.MISSING_VALUE_HANDLING,
+                DatasetColumnActionType.MISSING_VALUE_HANDLING,
                 ColumnId,
                 JSON.stringify(previousState),
                 JSON.stringify(currentState),

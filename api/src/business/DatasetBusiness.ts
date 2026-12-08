@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import { validate as IsValidUuid } from "uuid";
 import { ResultSetHeader, RowDataPacket } from "mysql2";
 import { ConnectionPool } from "../data-access-layer/database";
 import { FileUploadStatus } from "../enum/FileUploadStatus";
@@ -9,7 +8,8 @@ import { DatasetCountRow, DatasetPage, DatasetRow } from "../entity/DatasetEntit
 import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
 import { StatusLabels } from "../enum/FileUploadStatus";
 import { DatasetColumnItem, DatasetColumnRow, DatasetDetailItem, DatasetDetailResult, DatasetDetailRow, DatasetOwnerRow, ColumnLookupRow, DatasetPreviewResult, DatasetPreviewColumn, DatasetDownloadPlan, DatasetRawDownloadPlan } from "../entity/DatasetEntity";
-import { TrueFalse } from "../enum/CommonEnum";
+import { Status, TrueFalse } from "../enum/CommonEnum";
+import { CommonBusiness } from "./CommonBusiness";
 import { DownloadedFileType } from "../enum/DownloadedFileType";
 import { RunPython } from "../python-manager/PythonManager";
 import { BuildDownloadFolderPath, BuildIngestFilePath, BuildRawFilePath, SanitizeDownloadBaseName } from "../util/UploadUtil";
@@ -78,19 +78,19 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
 }
 
 
-export class DatasetService {
+export class DatasetBusiness {
     // Get all datasets for a user. Returns a page of datasets, along with the total number of
     // datasets and the total number of pages. Returns an error message when the user doesn't exist,
     // doesn't belong to the caller, or the page number is out of range; null when the page is empty.
     static async GetDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
-        return DatasetService.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.True);
+        return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.True);
     }
 
 
     // Same shape as GetDatasets but returns only soft-deleted (is_active = 0) rows, used by the
     // "Deleted datasets" view and the restore workflow.
     static async GetDeletedDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
-        return DatasetService.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.False);
+        return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.False);
     }
 
 
@@ -195,8 +195,9 @@ export class DatasetService {
     // dataset doesn't exist, doesn't belong to the caller, or isn't eligible for processing; null
     // once it has been marked IN_QUEUE and its primary key published to RabbitMQ.
     static async Process(UserId: number, DatasetUid: string): Promise<string | null> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
@@ -204,20 +205,12 @@ export class DatasetService {
         const [rows] = await pool.query<DatasetOwnerRow[]>(
             `SELECT id, created_by, status, processing_status
              FROM T_DATASET
-             WHERE dataset_uid = ? AND is_active = 1
+             WHERE dataset_uid = ?
              LIMIT 1`,
             [DatasetUid]
         );
 
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
 
         if (dataset.status !== FileUploadStatus.COMPLETED) {
             return "Dataset upload is not completed yet.";
@@ -256,8 +249,9 @@ export class DatasetService {
     // Returns the full dataset record and its columns. Returns an error message when the dataset
     // doesn't exist, is soft-deleted, or doesn't belong to the caller.
     static async GetDetails(UserId: number, DatasetUid: string): Promise<DatasetDetailResult | string> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
@@ -274,19 +268,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (datasetRows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const row = datasetRows[0];
-
-        if (Number(row.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (row.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         const [columnRows] = await pool.query<DatasetColumnRow[]>(
             `SELECT id, column_name, type, nullable, unique_count, null_value_count, modified_on
@@ -340,8 +322,9 @@ export class DatasetService {
     // Returns an error message when the dataset doesn't exist, doesn't belong to the caller,
     // is deleted, is not yet processed, or when the file read fails.
     static async Preview(UserId: number, DatasetUid: string): Promise<DatasetPreviewResult | string> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
@@ -355,19 +338,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (datasetRows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = datasetRows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         if (dataset.is_processed !== TrueFalse.True) {
             return "Dataset is not processed yet.";
@@ -424,8 +395,9 @@ export class DatasetService {
     // Returns an error message when the dataset is missing, deleted, not processed, or when
     // Python fails.
     static async PrepareDownloadIngestedDataset(UserId: number, DatasetUid: string, DownloadedFileTypeValue: number): Promise<DatasetDownloadPlan | string> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         if (DownloadedFileTypeValue !== DownloadedFileType.Excel
@@ -445,19 +417,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         if (dataset.is_processed !== TrueFalse.True) {
             return "Dataset is not processed yet.";
@@ -503,8 +463,9 @@ export class DatasetService {
     // the controller is responsible for streaming. Returns an error message when the dataset
     // is missing, deleted, not processed, or when the scratch folder is empty.
     static async ResolveDownloadIngestedDataset(UserId: number, DatasetUid: string): Promise<DatasetDownloadPlan | string> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
@@ -518,19 +479,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         if (dataset.is_processed !== TrueFalse.True) {
             return "Dataset is not processed yet.";
@@ -600,8 +549,9 @@ export class DatasetService {
     // error message when the dataset is missing, not the caller's, deleted, its upload is not
     // complete, or when the raw file is unexpectedly missing on disk.
     static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
@@ -614,19 +564,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         if (dataset.status !== FileUploadStatus.COMPLETED) {
             return "Dataset upload is not completed yet.";
@@ -655,8 +593,9 @@ export class DatasetService {
     // to the caller, is deleted, or when the new name fails validation; null once filename and
     // modified_on have been updated.
     static async UpdateName(UserId: number, DatasetUid: string, NewName: string): Promise<string | null> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const trimmed = (NewName ?? "").trim();
@@ -676,31 +615,9 @@ export class DatasetService {
 
         const pool = await ConnectionPool;
 
-        const [rows] = await pool.query<DatasetOwnerRow[]>(
-            `SELECT id, created_by, status, processing_status, is_processed, is_active
-             FROM T_DATASET
-             WHERE dataset_uid = ?
-             LIMIT 1`,
-            [DatasetUid]
-        );
-
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
-        const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
-
         await pool.execute(
             `UPDATE T_DATASET SET filename = ?, modified_on = NOW(3) WHERE id = ?`,
-            [trimmed, dataset.id]
+            [trimmed, datasetIdOrError]
         );
 
         return null;
@@ -713,8 +630,9 @@ export class DatasetService {
     // side rolls back so neither layer ends up out of sync. Returns an error message on
     // failure; null on success.
     static async UpdateColumnName(UserId: number, DatasetUid: string, ColumnId: number, NewName: string): Promise<string | null> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         if (!Number.isFinite(ColumnId) || ColumnId <= 0) {
@@ -745,19 +663,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (datasetRows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = datasetRows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         if (dataset.is_processed !== TrueFalse.True) {
             return "Dataset is not processed yet.";
@@ -851,8 +757,9 @@ export class DatasetService {
     // atomically, and the DB mutation runs in a transaction that rolls back if the file rewrite
     // fails. Returns an error message on failure; null on success.
     static async DeleteColumn(UserId: number, DatasetUid: string, ColumnId: number): Promise<string | null> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         if (!Number.isFinite(ColumnId) || ColumnId <= 0) {
@@ -869,19 +776,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (datasetRows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = datasetRows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is deleted.";
-        }
 
         if (dataset.is_processed !== TrueFalse.True) {
             return "Dataset is not processed yet.";
@@ -961,8 +856,9 @@ export class DatasetService {
     // null once is_active has been flipped off. Hard delete would strand the raw file and any
     // T_COLUMN rows, which can be cleaned up separately.
     static async Delete(UserId: number, DatasetUid: string): Promise<string | null> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
@@ -975,19 +871,7 @@ export class DatasetService {
             [DatasetUid]
         );
 
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
         const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active !== TrueFalse.True) {
-            return "Dataset is already deleted.";
-        }
 
         if (dataset.processing_status === DatasetProcessingStatus.IN_QUEUE) {
             return "Dataset is currently in the processing queue. Try again once it finishes.";
@@ -1033,33 +917,12 @@ export class DatasetService {
     // when the dataset doesn't exist, doesn't belong to the caller, or isn't currently deleted;
     // null once is_active and modified_on have been updated.
     static async Restore(UserId: number, DatasetUid: string): Promise<string | null> {
-        if (!DatasetUid || !IsValidUuid(DatasetUid)) {
-            return "A valid dataset identifier is required.";
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Inactive);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
         }
 
         const pool = await ConnectionPool;
-
-        const [rows] = await pool.query<DatasetOwnerRow[]>(
-            `SELECT id, created_by, status, processing_status, is_processed, is_active
-             FROM T_DATASET
-             WHERE dataset_uid = ?
-             LIMIT 1`,
-            [DatasetUid]
-        );
-
-        if (rows.length === 0) {
-            return "Dataset not found.";
-        }
-
-        const dataset = rows[0];
-
-        if (Number(dataset.created_by) !== Number(UserId)) {
-            return "You do not have access to this dataset.";
-        }
-
-        if (dataset.is_active === TrueFalse.True) {
-            return "Dataset is already active.";
-        }
 
         const connection = await pool.getConnection();
         try {
@@ -1067,13 +930,13 @@ export class DatasetService {
 
             await connection.execute(
                 `UPDATE T_DATASET SET is_active = ?, modified_on = NOW(3) WHERE id = ?`,
-                [TrueFalse.True, dataset.id]
+                [TrueFalse.True, datasetIdOrError]
             );
 
             // Cancels the pending auto-deletion the Delete flow queued.
             await connection.execute(
                 `DELETE FROM T_DELETED_DATASET WHERE dataset_id = ?`,
-                [dataset.id]
+                [datasetIdOrError]
             );
 
             await connection.commit();

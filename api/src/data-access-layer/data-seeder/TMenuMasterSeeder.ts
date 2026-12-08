@@ -12,6 +12,7 @@ interface MenuSeed {
 }
 
 const menuItems: MenuSeed[] = [
+    // Dashboard + Upload
     {
         active: 1,
         displayOrder: 1,
@@ -30,6 +31,7 @@ const menuItems: MenuSeed[] = [
         route: "/upload",
         access_type: MenuAccessType.Authenticated
     },
+    // Dataset
     {
         active: 1,
         displayOrder: 3,
@@ -39,24 +41,25 @@ const menuItems: MenuSeed[] = [
         route: null,
         access_type: MenuAccessType.Authenticated
     },
-    {
-        active: 1,
-        displayOrder: 1,
-        icon: "bi bi-collection",
-        label: "Active Datasets",
-        parentLabel: "Datasets",
-        route: "/datasets/active",
-        access_type: MenuAccessType.Authenticated
-    },
-    {
-        active: 1,
-        displayOrder: 2,
-        icon: "bi bi-trash3",
-        label: "Deleted Datasets",
-        parentLabel: "Datasets",
-        route: "/datasets/deleted",
-        access_type: MenuAccessType.Authenticated
-    },
+        {
+            active: 1,
+            displayOrder: 1,
+            icon: "bi bi-collection",
+            label: "Active Datasets",
+            parentLabel: "Datasets",
+            route: "/datasets/active",
+            access_type: MenuAccessType.Authenticated
+        },
+        {
+            active: 1,
+            displayOrder: 2,
+            icon: "bi bi-trash3",
+            label: "Deleted Datasets",
+            parentLabel: "Datasets",
+            route: "/datasets/deleted",
+            access_type: MenuAccessType.Authenticated
+        },
+    // Data Transformation, Cleaning
     {
         active: 1,
         displayOrder: 4,
@@ -66,24 +69,34 @@ const menuItems: MenuSeed[] = [
         route: null,
         access_type: MenuAccessType.Authenticated
     },
-    {
-        active: 1,
-        displayOrder: 1,
-        icon: "bi bi-funnel",
-        label: "Missing Value Handling",
-        parentLabel: "Data Cleaning",
-        route: "/data-cleaning/missing-value-handling",
-        access_type: MenuAccessType.Authenticated
-    },
-    {
-        active: 1,
-        displayOrder: 2,
-        icon: "bi bi-copy",
-        label: "Duplicate Handling",
-        parentLabel: "Data Cleaning",
-        route: "/data-cleaning/duplicate-handling",
-        access_type: MenuAccessType.Authenticated
-    },
+        {
+            active: 1,
+            displayOrder: 1,
+            icon: "bi bi-funnel",
+            label: "Missing Value Handling",
+            parentLabel: "Data Cleaning",
+            route: "/data-cleaning/missing-value-handling",
+            access_type: MenuAccessType.Authenticated
+        },
+        {
+            active: 1,
+            displayOrder: 2,
+            icon: "bi bi-copy",
+            label: "Duplicate Handling",
+            parentLabel: "Data Cleaning",
+            route: "/data-cleaning/duplicate-handling",
+            access_type: MenuAccessType.Authenticated
+        },
+        {
+            active: 1,
+            displayOrder: 3,
+            icon: "bi bi-wrench-adjustable",
+            label: "Transformation",
+            parentLabel: "Data Cleaning",
+            route: "/data-cleaning/transformation",
+            access_type: MenuAccessType.Authenticated
+        },
+    // Processing
     {
         active: 1,
         displayOrder: 5,
@@ -93,33 +106,62 @@ const menuItems: MenuSeed[] = [
         route: "/processing",
         access_type: MenuAccessType.Authenticated
     },
+    // History
     {
         active: 1,
         displayOrder: 6,
         icon: "bi bi-bar-chart-steps",
-        label: "Dataset History",
+        label: "Audit History",
         parentLabel: null,
         route: null,
         access_type: MenuAccessType.Authenticated
     },
-    {
-        active: 1,
-        displayOrder: 1,
-        icon: "bi bi-funnel",
-        label: "Missing Value Handling",
-        parentLabel: "Dataset History",
-        route: "/dataset-history/missing-value-handling",
-        access_type: MenuAccessType.Authenticated
-    },
-    {
-        active: 1,
-        displayOrder: 2,
-        icon: "bi bi-copy",
-        label: "Duplicate Handling",
-        parentLabel: "Dataset History",
-        route: "/dataset-history/duplicate-handling",
-        access_type: MenuAccessType.Authenticated
-    },
+        {
+            active: 1,
+            displayOrder: 1,
+            icon: "bi bi-card-list",
+            label: "Dataset",
+            parentLabel: "Audit History",
+            route: "/audit-history/dataset",
+            access_type: MenuAccessType.Authenticated
+        },
+        {
+            active: 1,
+            displayOrder: 2,
+            icon: "bi bi-list-columns-reverse",
+            label: "Dataset Column",
+            parentLabel: "Audit History",
+            route: null,
+            access_type: MenuAccessType.Authenticated
+        },
+            {
+                active: 1,
+                displayOrder: 1,
+                icon: "bi bi-funnel",
+                label: "Missing Value Handling",
+                parentLabel: "Dataset Column",
+                route: "/audit-history/dataset-column/missing-value-handling",
+                access_type: MenuAccessType.Authenticated
+            },
+            {
+                active: 1,
+                displayOrder: 2,
+                icon: "bi bi-copy",
+                label: "Duplicate Handling",
+                parentLabel: "Dataset Column",
+                route: "/audit-history/dataset-column/duplicate-handling",
+                access_type: MenuAccessType.Authenticated
+            },
+            {
+                active: 1,
+                displayOrder: 3,
+                icon: "bi bi-wrench-adjustable",
+                label: "Transformation",
+                parentLabel: "Dataset Column",
+                route: "/audit-history/dataset-column/transformation",
+                access_type: MenuAccessType.Authenticated
+            },
+    // Storage Control
     {
         active: 1,
         displayOrder: 7,
@@ -129,6 +171,8 @@ const menuItems: MenuSeed[] = [
         route: "/storage-control",
         access_type: MenuAccessType.Authenticated
     },
+
+    // Profile + Login + Register + Logout
     {
         active: 1,
         displayOrder: 8,

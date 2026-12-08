@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { ProcessingService } from "../business/ProcessingService";
+import { ProcessingBusiness } from "../business/ProcessingBusiness";
 import { SuccessDto } from "../dto/SuccessDto";
 import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
@@ -11,7 +11,7 @@ export class ProcessingController {
         try {
             // await Logger.Info("GetQueueStatus -> Called", req.UserData?.id);
 
-            const result = await ProcessingService.GetQueueStatus();
+            const result = await ProcessingBusiness.GetQueueStatus();
 
             res.status(HttpStatusCode.OK).json(
                 new SuccessDto(result, "Queue status retrieved successfully.", HttpStatusCode.OK)

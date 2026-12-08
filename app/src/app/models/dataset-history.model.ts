@@ -5,7 +5,6 @@
 export interface MissingValueHandlingHistoryItem {
     id: number;
     actionType: string;
-    columnId: number;
     columnName: string | null;
     previousState: Record<string, unknown> | null;
     currentState: Record<string, unknown> | null;
@@ -15,9 +14,9 @@ export interface MissingValueHandlingHistoryItem {
     createdOn: string;
 }
 
-// Mirrors api/src/enum/DatasetHistoryActionType.ts. Values are the contract with the backend's
-// `action_type` column; never rename, only add.
-export const DatasetHistoryActionType = {
-    MissingValueHandling: 'MISSING_VALUE_HANDLING',
-    DuplicateHandling: 'DUPLICATE_HANDLING',
-} as const;
+// Mirrors DatasetColumnActionType in api/src/enum/DatasetActionType.ts. Values are the contract
+// with the backend's `action_type` column; never rename, only add.
+export enum DatasetColumnActionType {
+    MissingValueHandling = 'MISSING_VALUE_HANDLING',
+    DuplicateHandling = 'DUPLICATE_HANDLING',
+}

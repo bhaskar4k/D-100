@@ -2,127 +2,118 @@
     <mat-spinner diameter="50"></mat-spinner>
 </div>
 
-<div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-lg-10 mx-auto">
-            <div class="card shadow-sm">
-                <div class="card-body p-4">
-                    <h4 class="card-title mb-1">
-                        <i class="bi bi-funnel me-2 text-info"></i>Handle Missing Values
-                    </h4>
-                    <p class="text-muted small mb-4">
-                        Pick a dataset, then clean one column at a time by choosing a replacement strategy.
-                    </p>
+<div class="card shadow-sm m-3 p-3">
+    <div class="app-page-header">
+        <h4 class="app-page-title">
+            <i class="bi bi-funnel me-2 text-info"></i>
+            Handle Missing Values
+        </h4>
+    </div>
 
-                    <!-- Step 0: Dataset selection -->
-                    <div class="step-block">
-                        <div class="step-label">
-                            <span>Select a dataset <span class="text-danger">*</span></span>
-                            <button type="button" class="app-icon-button text-primary ms-auto"
-                                matTooltip="Preview top N rows" matTooltipPosition="above" aria-label="Preview dataset"
-                                *ngIf="CanPreview" [disabled]="MatProgressBar" (click)="OnPreview()">
-                                <i class="bi bi-eye-fill"></i>
-                            </button>
-                        </div>
-                        <app-dataset-selection (datasetChange)="OnDatasetChange($event)"></app-dataset-selection>
+    <p class="text-muted small mb-4">
+        Pick a dataset, then clean one column at a time by choosing a replacement strategy.
+    </p>
+
+    <!-- Step 0: Dataset selection -->
+    <div class="step-block">
+        <div class="step-label">
+            <span>Select a dataset <span class="text-danger">*</span></span>
+            <button type="button" class="app-icon-button text-primary ms-auto" matTooltip="Preview top N rows"
+                matTooltipPosition="above" aria-label="Preview dataset" *ngIf="CanPreview" [disabled]="MatProgressBar"
+                (click)="OnPreview()">
+                <i class="bi bi-eye-fill"></i>
+            </button>
+        </div>
+        <app-dataset-selection (datasetChange)="OnDatasetChange($event)"></app-dataset-selection>
+    </div>
+
+    <!-- Step 1: Column + strategy -->
+    <div class="step-block mt-4" *ngIf="SelectedDataset && IsColumnListPulledFromDb">
+        <div class="step-label">
+            <span>Pick a column and its replacement strategy</span>
+        </div>
+
+        <p class="text-muted small mb-0" *ngIf="NullableColumns.length === 0">
+            This dataset has no nullable columns.
+        </p>
+
+        <div class="row g-3" *ngIf="NullableColumns.length > 0">
+            <div class="col-md-6">
+                <label class="field-label">Column <span class="text-danger">*</span></label>
+                <app-single-selection-dropdown [options]="ColumnOptions" [selectedItem]="SelectedColumn"
+                    placeholder="Select column" (selectionChange)="OnColumnChange($event)">
+                </app-single-selection-dropdown>
+            </div>
+
+            <div class="col-md-6" *ngIf="SelectedColumn !== null && IsSearchStrategyPulledFromDb">
+                <label class="field-label">Replacement strategy <span class="text-danger">*</span></label>
+                <app-single-selection-dropdown [options]="StrategyOptions" [selectedItem]="SelectedStrategy"
+                    placeholder="Select strategy" (selectionChange)="OnStrategyChange($event)">
+                </app-single-selection-dropdown>
+            </div>
+
+            <div class="col-12" *ngIf="SelectedStrategyDetail as strategy">
+                <div class="strategy-info">
+                    <div class="strategy-info-head">
+                        <i class="bi bi-info-circle-fill me-2 text-info"></i>
+                        <span class="strategy-info-title">{{ strategy.replacementStrategyName }}</span>
                     </div>
-
-                    <!-- Step 1: Column + strategy -->
-                    <div class="step-block mt-4" *ngIf="SelectedDataset && IsColumnListPulledFromDb">
-                        <div class="step-label">
-                            <span>Pick a column and its replacement strategy</span>
-                        </div>
-
-                        <p class="text-muted small mb-0" *ngIf="NullableColumns.length === 0">
-                            This dataset has no nullable columns.
-                        </p>
-
-                        <div class="row g-3" *ngIf="NullableColumns.length > 0">
-                            <div class="col-md-6">
-                                <label class="field-label">Column <span class="text-danger">*</span></label>
-                                <app-single-selection-dropdown [options]="ColumnOptions" [selectedItem]="SelectedColumn"
-                                    placeholder="Select column" (selectionChange)="OnColumnChange($event)">
-                                </app-single-selection-dropdown>
-                            </div>
-
-                            <div class="col-md-6" *ngIf="SelectedColumn !== null && IsSearchStrategyPulledFromDb">
-                                <label class="field-label">Replacement strategy <span
-                                        class="text-danger">*</span></label>
-                                <app-single-selection-dropdown [options]="StrategyOptions"
-                                    [selectedItem]="SelectedStrategy" placeholder="Select strategy"
-                                    (selectionChange)="OnStrategyChange($event)">
-                                </app-single-selection-dropdown>
-                            </div>
-
-                            <div class="col-12" *ngIf="SelectedStrategyDetail as strategy">
-                                <div class="strategy-info">
-                                    <div class="strategy-info-head">
-                                        <i class="bi bi-info-circle-fill me-2 text-info"></i>
-                                        <span class="strategy-info-title">{{ strategy.replacementStrategyName }}</span>
-                                    </div>
-                                    <p class="strategy-info-description">
-                                        {{ strategy.replacmentStrategyDescription }}
-                                    </p>
-                                    <div class="strategy-info-datatypes"
-                                        *ngIf="AllowedDatatypeLabels(strategy).length > 0">
-                                        <span class="strategy-info-datatypes-label">Allowed on:</span>
-                                        <span class="strategy-info-datatype-chip"
-                                            *ngFor="let dt of AllowedDatatypeLabels(strategy)">{{ dt }}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-12" *ngIf="SelectedColumnDetail as col">
-                                <div class="column-info">
-                                    <div class="info-tile">
-                                        <span class="info-label">Column name</span>
-                                        <span class="info-value" [title]="col.columnName">{{ col.columnName }}</span>
-                                    </div>
-                                    <div class="info-tile">
-                                        <span class="info-label">Rows in dataset</span>
-                                        <span class="info-value">{{ RowCount !== null ? (RowCount | number) : '—'
-                                            }}</span>
-                                    </div>
-                                    <div class="info-tile">
-                                        <span class="info-label">Null count</span>
-                                        <span class="info-value">{{ col.nullValueCount | number }}</span>
-                                    </div>
-                                    <div class="info-tile">
-                                        <span class="info-label">Null percentage</span>
-                                        <span class="info-value">
-                                            {{ SelectedColumnNullPercentage !== null
-                                            ? (SelectedColumnNullPercentage | number:'1.0-6') + '%'
-                                            : '—' }}
-                                        </span>
-                                    </div>
-                                    <div class="info-tile">
-                                        <span class="info-label">Unique values</span>
-                                        <span class="info-value">{{ col.uniqueCount | number }}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="col-12" *ngIf="IsConstantStrategy && SelectedColumn !== null">
-                                <label class="field-label">
-                                    Constant value <span class="text-danger">*</span>
-                                    <span class="field-hint" *ngIf="SelectedColumnTypeLabel">
-                                        &mdash; expected type: {{ SelectedColumnTypeLabel }}
-                                    </span>
-                                </label>
-                                <input type="text" class="form-control constant-value-input" [(ngModel)]="ConstantValue"
-                                    name="constantValue" placeholder="Enter the value that will replace every null cell"
-                                    autocomplete="off" />
-                            </div>
-
-                            <div class="col-12 d-flex justify-content-end">
-                                <button type="button" class="btn btn-primary" [disabled]="IsCleanDisabled"
-                                    (click)="OnClean()">
-                                    <i class="bi bi-magic me-1"></i> Clean
-                                </button>
-                            </div>
-                        </div>
+                    <p class="strategy-info-description">
+                        {{ strategy.replacmentStrategyDescription }}
+                    </p>
+                    <div class="strategy-info-datatypes" *ngIf="AllowedDatatypeLabels(strategy).length > 0">
+                        <span class="strategy-info-datatypes-label">Allowed on:</span>
+                        <span class="strategy-info-datatype-chip" *ngFor="let dt of AllowedDatatypeLabels(strategy)">{{
+                            dt }}</span>
                     </div>
                 </div>
+            </div>
+
+            <div class="col-12" *ngIf="SelectedColumnDetail as col">
+                <div class="column-info">
+                    <div class="info-tile">
+                        <span class="info-label">Column name</span>
+                        <span class="info-value" [title]="col.columnName">{{ col.columnName }}</span>
+                    </div>
+                    <div class="info-tile">
+                        <span class="info-label">Rows in dataset</span>
+                        <span class="info-value">{{ RowCount !== null ? (RowCount | number) : '—' }}</span>
+                    </div>
+                    <div class="info-tile">
+                        <span class="info-label">Null count</span>
+                        <span class="info-value">{{ col.nullValueCount | number }}</span>
+                    </div>
+                    <div class="info-tile">
+                        <span class="info-label">Null percentage</span>
+                        <span class="info-value">
+                            {{ SelectedColumnNullPercentage !== null
+                            ? (SelectedColumnNullPercentage | number:'1.0-6') + '%'
+                            : '—' }}
+                        </span>
+                    </div>
+                    <div class="info-tile">
+                        <span class="info-label">Unique values</span>
+                        <span class="info-value">{{ col.uniqueCount | number }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12" *ngIf="IsConstantStrategy && SelectedColumn !== null">
+                <label class="field-label">
+                    Constant value <span class="text-danger">*</span>
+                    <span class="field-hint" *ngIf="SelectedColumnTypeLabel">
+                        &mdash; expected type: {{ SelectedColumnTypeLabel }}
+                    </span>
+                </label>
+                <input type="text" class="form-control constant-value-input" [(ngModel)]="ConstantValue"
+                    name="constantValue" placeholder="Enter the value that will replace every null cell"
+                    autocomplete="off" />
+            </div>
+
+            <div class="col-12 d-flex justify-content-end">
+                <button type="button" class="btn btn-primary" [disabled]="IsCleanDisabled" (click)="OnClean()">
+                    <i class="bi bi-magic me-1"></i> Clean
+                </button>
             </div>
         </div>
     </div>
