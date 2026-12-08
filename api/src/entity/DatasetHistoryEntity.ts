@@ -4,7 +4,6 @@ export interface DatasetHistoryRow extends RowDataPacket {
     id: number;
     dataset_id: number;
     action_type: string;
-    column_id: number;
     column_name: string | null;
     previous_state: string;
     current_state: string;
@@ -19,7 +18,6 @@ export interface DatasetHistoryRow extends RowDataPacket {
 export interface MissingValueHandlingHistoryItem {
     id: number;
     actionType: string;
-    columnId: number;
     columnName: string | null;
     previousState: unknown;
     currentState: unknown;

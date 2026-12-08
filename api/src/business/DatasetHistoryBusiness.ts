@@ -106,7 +106,6 @@ export class DatasetHistoryBusiness {
             `SELECT h.id,
                     h.dataset_id,
                     h.action_type,
-                    h.column_id,
                     c.column_name,
                     h.previous_state,
                     h.current_state,
@@ -158,7 +157,6 @@ export class DatasetHistoryBusiness {
         return parsedRows.map(({ row, previousState, currentState, extraData, strategyEnum }) => ({
             id: Number(row.id),
             actionType: row.action_type,
-            columnId: Number(row.column_id),
             columnName: row.column_name,
             previousState: NormalizeColumnStateForClient(previousState),
             currentState: NormalizeColumnStateForClient(currentState),

@@ -5,7 +5,6 @@
 export interface MissingValueHandlingHistoryItem {
     id: number;
     actionType: string;
-    columnId: number;
     columnName: string | null;
     previousState: Record<string, unknown> | null;
     currentState: Record<string, unknown> | null;
