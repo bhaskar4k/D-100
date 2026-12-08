@@ -20,6 +20,7 @@ import { StorageControlComponent } from './page-components/storage-control/stora
 import { MyProfileComponent } from './page-components/my-profile/my-profile.component';
 import { HistoryTransformationComponent } from './page-components/audit-history/dataset-column/history-transformation/history-transformation.component';
 import { HistoryDatasetComponent } from './page-components/audit-history/history-dataset/history-dataset.component';
+import { TransformationComponent } from './page-components/data-cleaning/transformation/transformation.component';
 
 export const routes: Routes = [
   {
@@ -48,6 +49,7 @@ export const routes: Routes = [
 
           { path: 'data-cleaning/missing-value-handling', component: HandleMissingValueComponent },
           { path: 'data-cleaning/duplicate-handling', component: HandleDuplicateValueComponent },
+          { path: 'data-cleaning/transformation', component: TransformationComponent },
 
           { path: 'processing', component: ProcessingBaseComponent },
 
