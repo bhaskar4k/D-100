@@ -96,21 +96,31 @@ export class UserBusiness {
         const pool = await ConnectionPool;
 
         const [ownerRows] = await pool.query<DatasetOwnerIdRow[]>(
-            `SELECT id, created_by
+            `SELECT id, created_by, is_active
              FROM T_DATASET
-             WHERE dataset_uid = ? AND is_active = ?
+             WHERE dataset_uid = ?
              LIMIT 1`,
-            [DatasetUid, IsActive]
+            [DatasetUid]
         );
 
         if (ownerRows.length === 0) {
             return "Dataset not found.";
         }
 
-        if (Number(ownerRows[0].created_by) !== Number(UserId)) {
+        let dataset = ownerRows[0];
+
+        if (Number(dataset.created_by) !== Number(UserId)) {
             return "You do not have access to this dataset.";
         }
+        
+        if (dataset.is_active !== IsActive && IsActive === Status.Active) {
+            return "Dataset is permanently deleted or in the recycle bin.";
+        }
 
-        return Number(ownerRows[0].id);
+        if (dataset.is_active !== IsActive && IsActive === Status.Inactive) {
+            return "Dataset is currently active.";
+        }
+
+        return Number(dataset.id);
     }
 }
