@@ -151,7 +151,7 @@ export class HistoryMissingValueHandlingComponent implements OnInit, OnDestroy {
     this.historySubscription?.unsubscribe();
 
     this.historySubscription = this.historyService
-      .GetHistory(datasetUid, DatasetColumnActionType.MissingValueHandling)
+      .GetColumnHistory(datasetUid, DatasetColumnActionType.MissingValueHandling)
       .subscribe({
         next: response => {
           this.MatProgressBar = false;

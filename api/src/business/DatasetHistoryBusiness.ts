@@ -87,7 +87,7 @@ export class DatasetHistoryBusiness {
     // `extra_data` matches `MissingValueHandlingExtraData`. This method lifts
     // `replacement_strategy` out of extra_data, resolves it to its human-readable name from
     // the strategy master, and normalizes the column-state datatype id to its enum name.
-    static async DoGetMissingValueHandlingHistory(
+    static async DoGetMissingValueHandlingColumnHistory(
         UserId: number,
         DatasetUid: string
     ): Promise<MissingValueHandlingHistoryItem[] | string> {

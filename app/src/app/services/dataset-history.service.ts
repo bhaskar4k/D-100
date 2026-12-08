@@ -10,13 +10,13 @@ import { ApiResponseDto } from '../models/dto.model';
 export class DatasetHistoryService {
     constructor(private http: HttpClient) { }
 
-    GetHistory(datasetUid: string, actionType: string): Observable<ApiResponseDto> {
+    GetColumnHistory(datasetUid: string, actionType: string): Observable<ApiResponseDto> {
         const params = new HttpParams()
             .set('datasetUid', datasetUid)
             .set('actionType', actionType);
 
         return this.http.get<ApiResponseDto>(
-            GetBaseURL() + Endpoints.DatasetHistory.GetHistory,
+            GetBaseURL() + Endpoints.DatasetHistory.GetColumnHistory,
             { params }
         );
     }

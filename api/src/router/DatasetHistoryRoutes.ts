@@ -7,8 +7,8 @@ const DatasetHistoryRouter = Router();
 DatasetHistoryRouter.use(JwtMiddleWare);
 
 DatasetHistoryRouter.get(
-    "/GetHistory",
-    DatasetHistoryController.GetHistory
+    "/GetColumnHistory",
+    DatasetHistoryController.GetColumnHistory
 );
 
 export default DatasetHistoryRouter;

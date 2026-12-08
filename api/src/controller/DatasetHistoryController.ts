@@ -7,9 +7,9 @@ import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { Logger } from "../log/Logger";
 
 export class DatasetHistoryController {
-    static async GetHistory(req: Request, res: Response): Promise<void> {
+    static async GetColumnHistory(req: Request, res: Response): Promise<void> {
         try {
-            await Logger.Info("DatasetHistory.GetHistory -> Called", req.UserData?.id);
+            await Logger.Info("DatasetHistory.GetColumnHistory -> Called", req.UserData?.id);
 
             const datasetUid = String(req.query?.datasetUid ?? "").trim();
             const actionType = String(req.query?.actionType ?? "").trim();
@@ -22,7 +22,7 @@ export class DatasetHistoryController {
 
             switch (actionType) {
                 case DatasetColumnActionType.MISSING_VALUE_HANDLING:
-                    result = await DatasetHistoryBusiness.DoGetMissingValueHandlingHistory(userId, datasetUid);
+                    result = await DatasetHistoryBusiness.DoGetMissingValueHandlingColumnHistory(userId, datasetUid);
                     break;
 
                 default:
@@ -43,7 +43,7 @@ export class DatasetHistoryController {
                 new SuccessDto(result, "Dataset history retrieved successfully.", HttpStatusCode.OK)
             );
         } catch (error) {
-            await Logger.Error("DatasetHistory.GetHistory Error", error, req.UserData?.id);
+            await Logger.Error("DatasetHistory.GetColumnHistory Error", error, req.UserData?.id);
 
             res.status(HttpStatusCode.INTERNAL_SERVER_ERROR).json(
                 new ErrorDto(null, "An unexpected error occurred while fetching dataset history.", HttpStatusCode.INTERNAL_SERVER_ERROR)
