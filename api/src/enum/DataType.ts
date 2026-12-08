@@ -17,7 +17,11 @@ export enum DataType {
     Unknown = 99,
 }
 
-export const NUMERIC_TYPES: DataType[] = [DataType.Integer, DataType.Float, DataType.Decimal];
+export const NUMERIC_TYPES: DataType[] = [
+    DataType.Integer, 
+    DataType.Float, 
+    DataType.Decimal
+];
 
 export const ORDERED_TYPES: DataType[] = [
     DataType.Integer,
