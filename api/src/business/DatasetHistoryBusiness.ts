@@ -10,9 +10,10 @@ import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { SafeJsonParse } from "../util/JsonUtil";
 import {
     ExtractReplacementStrategyEnumFromExtraData,
-    StripReplacementStrategyFromExtraData,
-    NormalizeColumnStateForClient
+    StripReplacementStrategyFromExtraData
 } from "../util/audit/MissingValueHandling";
+import { NormalizeColumnState } from "../util/audit/Common";
+import { ColumnStateEntity } from "../entity/audit/Common";
 
 
 async function ResolveDatasetOwnership(DatasetUid: string, UserId: number): Promise<number | string> {
@@ -44,7 +45,7 @@ async function ResolveDatasetOwnership(DatasetUid: string, UserId: number): Prom
 
 export class DatasetHistoryBusiness {
     // Returns MISSING_VALUE_HANDLING history rows for a dataset the caller owns. The row's
-    // previous/current serialized state matches `MissingValueHandlingStateEntity` and the
+    // previous/current serialized state matches `ColumnStateEntity` and the
     // `extra_data` matches `MissingValueHandlingExtraData`. This method lifts
     // `replacement_strategy` out of extra_data, resolves it to its human-readable name from
     // the strategy master, and normalizes the column-state datatype id to its enum name.
@@ -84,8 +85,8 @@ export class DatasetHistoryBusiness {
 
         // First pass: parse each row's JSON once and pull the strategy enum off extra_data.
         const parsedRows = rows.map(row => {
-            const previousState = SafeJsonParse(row.previous_state);
-            const currentState = SafeJsonParse(row.current_state);
+            const previousState = SafeJsonParse<ColumnStateEntity>(row.previous_state);
+            const currentState = SafeJsonParse<ColumnStateEntity>(row.current_state);
             const extraData = row.extra_data ? SafeJsonParse(row.extra_data) : null;
             const strategyEnum = ExtractReplacementStrategyEnumFromExtraData(extraData);
             return { row, previousState, currentState, extraData, strategyEnum };
@@ -119,8 +120,8 @@ export class DatasetHistoryBusiness {
             id: Number(row.id),
             actionType: row.action_type,
             columnName: row.column_name,
-            previousState: NormalizeColumnStateForClient(previousState),
-            currentState: NormalizeColumnStateForClient(currentState),
+            previousState: NormalizeColumnState(previousState),
+            currentState: NormalizeColumnState(currentState),
             extraData: StripReplacementStrategyFromExtraData(extraData),
             // Falls back to the enum string if the strategy row has been deleted — better to
             // show "MEAN" than nothing in that corner case.

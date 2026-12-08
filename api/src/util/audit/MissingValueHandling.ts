@@ -1,9 +1,6 @@
 import { TrueFalse } from "../../enum/CommonEnum";
-import { DataType } from "../../enum/DataType";
-import {
-    MissingValueHandlingExtraData,
-    MissingValueHandlingStateEntity
-} from "../../entity/audit/MissingValueHandlingEntity";
+import { MissingValueHandlingExtraData } from "../../entity/audit/MissingValueHandlingEntity";
+import { ColumnStateEntity } from "../../entity/audit/Common";
 
 
 export function BuildColumnStateFromRow(row: {
@@ -11,7 +8,7 @@ export function BuildColumnStateFromRow(row: {
     nullable: number;
     unique_count: number | bigint;
     null_value_count: number | bigint;
-}): MissingValueHandlingStateEntity {
+}): ColumnStateEntity {
     return {
         datatype: Number(row.type),
         nullable: Number(row.nullable) === TrueFalse.True,
@@ -26,7 +23,7 @@ export function BuildColumnStateFromMetadata(
     nullable: boolean,
     uniqueCount: number,
     nullValueCount: number
-): MissingValueHandlingStateEntity {
+): ColumnStateEntity {
     return {
         datatype,
         nullable,
@@ -68,22 +65,4 @@ export function StripReplacementStrategyFromExtraData(extraData: unknown): unkno
     const { replacement_strategy, ...rest } = extraData as { replacement_strategy?: unknown } & Record<string, unknown>;
     void replacement_strategy; // keeps TS from flagging the destructured var as unused
     return rest;
-}
-
-
-// Returns a shallow copy of the column state with `datatype` resolved from its numeric
-// DataType id to its enum name (e.g. 1 -> "Integer"). The on-disk row keeps the id — we only
-// shape the outgoing payload here. State snapshots no longer carry `replacement_strategy`
-// (that moved to `extra_data`), so nothing to strip there anymore.
-export function NormalizeColumnStateForClient(state: unknown): unknown {
-    if (!state || typeof state !== "object" || Array.isArray(state)) {
-        return state;
-    }
-    const { datatype, ...rest } = state as MissingValueHandlingStateEntity & Record<string, unknown>;
-
-    const datatypeName = typeof datatype === "number"
-        ? (DataType[datatype] ?? "Unknown")
-        : null;
-
-    return { ...rest, datatype: datatypeName };
 }

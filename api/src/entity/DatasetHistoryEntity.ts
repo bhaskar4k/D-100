@@ -1,4 +1,5 @@
 import { RowDataPacket } from "mysql2";
+import { NormalizedColumnStateEntity } from "./audit/Common";
 
 export interface DatasetHistoryRow extends RowDataPacket {
     id: number;
@@ -19,8 +20,8 @@ export interface MissingValueHandlingHistoryItem {
     id: number;
     actionType: string;
     columnName: string | null;
-    previousState: unknown;
-    currentState: unknown;
+    previousState: NormalizedColumnStateEntity | null;
+    currentState: NormalizedColumnStateEntity | null;
     extraData: unknown;
     replacement_strategy_name: string | null;
     isActive: number;
