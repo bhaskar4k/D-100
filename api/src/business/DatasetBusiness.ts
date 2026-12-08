@@ -921,7 +921,6 @@ export class DatasetBusiness {
         if (typeof datasetIdOrError === "string") {
             return datasetIdOrError;
         }
-        const datasetId = datasetIdOrError;
 
         const pool = await ConnectionPool;
 
@@ -931,13 +930,13 @@ export class DatasetBusiness {
 
             await connection.execute(
                 `UPDATE T_DATASET SET is_active = ?, modified_on = NOW(3) WHERE id = ?`,
-                [TrueFalse.True, datasetId]
+                [TrueFalse.True, datasetIdOrError]
             );
 
             // Cancels the pending auto-deletion the Delete flow queued.
             await connection.execute(
                 `DELETE FROM T_DELETED_DATASET WHERE dataset_id = ?`,
-                [datasetId]
+                [datasetIdOrError]
             );
 
             await connection.commit();
