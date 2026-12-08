@@ -9,7 +9,7 @@ import { Logger } from "../log/Logger";
 import { GetMenuCacheKey } from "../util/CacheKeyUtil";
 
 
-export class UserBusiness {
+export class CommonBusiness {
     // Separate cache per audience so an authenticated user never sees the public menu and vice
     // versa. Each variant is populated on first access and reused on every subsequent call.
     // Cached forever: the menu changes only via a reseed, and that path should flush these keys.

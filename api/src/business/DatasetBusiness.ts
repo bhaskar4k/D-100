@@ -78,19 +78,19 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
 }
 
 
-export class DatasetService {
+export class DatasetBusiness {
     // Get all datasets for a user. Returns a page of datasets, along with the total number of
     // datasets and the total number of pages. Returns an error message when the user doesn't exist,
     // doesn't belong to the caller, or the page number is out of range; null when the page is empty.
     static async GetDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
-        return DatasetService.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.True);
+        return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.True);
     }
 
 
     // Same shape as GetDatasets but returns only soft-deleted (is_active = 0) rows, used by the
     // "Deleted datasets" view and the restore workflow.
     static async GetDeletedDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
-        return DatasetService.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.False);
+        return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.False);
     }
 
 

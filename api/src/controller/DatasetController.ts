@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { Request, Response } from "express";
 import archiver = require("archiver");
-import { DatasetService } from "../business/DatasetService";
+import { DatasetBusiness } from "../business/DatasetBusiness";
 import { SuccessDto } from "../dto/SuccessDto";
 import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
@@ -23,7 +23,7 @@ export class DatasetController {
 
             const search = String(req.query.search ?? "").trim().slice(0, MaxSearchLength);
 
-            const result = await DatasetService.GetDatasets(Number(req.UserData!.id), page, pageSize, search);
+            const result = await DatasetBusiness.GetDatasets(Number(req.UserData!.id), page, pageSize, search);
 
             res.status(HttpStatusCode.OK).json(new SuccessDto(result, "Datasets retrieved successfully.", HttpStatusCode.OK));
         } catch (error) {
@@ -40,7 +40,7 @@ export class DatasetController {
         try {
             await Logger.Info("GetAllActiveDatasets -> Called", req.UserData?.id);
 
-            const result = await DatasetService.GetAllActiveDatasets(Number(req.UserData!.id));
+            const result = await DatasetBusiness.GetAllActiveDatasets(Number(req.UserData!.id));
 
             res.status(HttpStatusCode.OK).json(new SuccessDto(result, "Active datasets retrieved successfully.", HttpStatusCode.OK));
         } catch (error) {
@@ -62,7 +62,7 @@ export class DatasetController {
 
             const search = String(req.query.search ?? "").trim().slice(0, MaxSearchLength);
 
-            const result = await DatasetService.GetDeletedDatasets(Number(req.UserData!.id), page, pageSize, search);
+            const result = await DatasetBusiness.GetDeletedDatasets(Number(req.UserData!.id), page, pageSize, search);
 
             res.status(HttpStatusCode.OK).json(new SuccessDto(result, "Deleted datasets retrieved successfully.", HttpStatusCode.OK));
         } catch (error) {
@@ -81,7 +81,7 @@ export class DatasetController {
 
             const datasetUid = String(req.body?.datasetUid ?? "").trim();
 
-            const error = await DatasetService.Restore(Number(req.UserData!.id), datasetUid);
+            const error = await DatasetBusiness.Restore(Number(req.UserData!.id), datasetUid);
 
             if (error) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, error, HttpStatusCode.BAD_REQUEST));
@@ -107,7 +107,7 @@ export class DatasetController {
 
             const datasetUid = String(req.params.datasetUid ?? "").trim();
 
-            const result = await DatasetService.GetDetails(Number(req.UserData!.id), datasetUid);
+            const result = await DatasetBusiness.GetDetails(Number(req.UserData!.id), datasetUid);
 
             if (typeof result === "string") {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, result, HttpStatusCode.BAD_REQUEST));
@@ -134,7 +134,7 @@ export class DatasetController {
             const datasetUid = String(req.body?.datasetUid ?? "").trim();
             const downloadedFileType = Number(req.body?.downloadedFileType);
 
-            const result = await DatasetService.PrepareDownloadIngestedDataset(Number(req.UserData!.id), datasetUid, downloadedFileType);
+            const result = await DatasetBusiness.PrepareDownloadIngestedDataset(Number(req.UserData!.id), datasetUid, downloadedFileType);
 
             if (typeof result === "string") {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, result, HttpStatusCode.BAD_REQUEST));
@@ -161,14 +161,14 @@ export class DatasetController {
             const datasetUid = String(req.params.datasetUid ?? "").trim();
             const userId = Number(req.UserData!.id);
 
-            const plan = await DatasetService.ResolveDownloadIngestedDataset(userId, datasetUid);
+            const plan = await DatasetBusiness.ResolveDownloadIngestedDataset(userId, datasetUid);
 
             if (typeof plan === "string") {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, plan, HttpStatusCode.BAD_REQUEST));
                 return;
             }
 
-            const folderPath = DatasetService.GetIngestedDatasetDownloadFolderPath(userId, datasetUid);
+            const folderPath = DatasetBusiness.GetIngestedDatasetDownloadFolderPath(userId, datasetUid);
 
             // Use RFC 5987 attribute for the UTF-8 variant so non-ASCII characters in a
             // dataset name do not break browser downloads.
@@ -238,7 +238,7 @@ export class DatasetController {
             const datasetUid = String(req.params.datasetUid ?? "").trim();
             const userId = Number(req.UserData!.id);
 
-            const plan = await DatasetService.ResolveDownloadRawDataset(userId, datasetUid);
+            const plan = await DatasetBusiness.ResolveDownloadRawDataset(userId, datasetUid);
 
             if (typeof plan === "string") {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, plan, HttpStatusCode.BAD_REQUEST));
@@ -278,7 +278,7 @@ export class DatasetController {
 
             const datasetUid = String(req.params.datasetUid ?? "").trim();
 
-            const result = await DatasetService.Preview(Number(req.UserData!.id), datasetUid);
+            const result = await DatasetBusiness.Preview(Number(req.UserData!.id), datasetUid);
 
             if (typeof result === "string") {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, result, HttpStatusCode.BAD_REQUEST));
@@ -305,7 +305,7 @@ export class DatasetController {
             const datasetUid = String(req.body?.datasetUid ?? "").trim();
             const columnId = Number(req.body?.columnId);
 
-            const error = await DatasetService.DeleteColumn(Number(req.UserData!.id), datasetUid, columnId);
+            const error = await DatasetBusiness.DeleteColumn(Number(req.UserData!.id), datasetUid, columnId);
 
             if (error) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, error, HttpStatusCode.BAD_REQUEST));
@@ -333,7 +333,7 @@ export class DatasetController {
             const columnId = Number(req.body?.columnId);
             const newName = String(req.body?.newName ?? "");
 
-            const error = await DatasetService.UpdateColumnName(Number(req.UserData!.id), datasetUid, columnId, newName);
+            const error = await DatasetBusiness.UpdateColumnName(Number(req.UserData!.id), datasetUid, columnId, newName);
 
             if (error) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, error, HttpStatusCode.BAD_REQUEST));
@@ -360,7 +360,7 @@ export class DatasetController {
             const datasetUid = String(req.body?.datasetUid ?? "").trim();
             const newName = String(req.body?.newName ?? "");
 
-            const error = await DatasetService.UpdateName(Number(req.UserData!.id), datasetUid, newName);
+            const error = await DatasetBusiness.UpdateName(Number(req.UserData!.id), datasetUid, newName);
 
             if (error) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, error, HttpStatusCode.BAD_REQUEST));
@@ -386,7 +386,7 @@ export class DatasetController {
 
             const datasetUid = String(req.body?.datasetUid ?? "").trim();
 
-            const error = await DatasetService.Delete(Number(req.UserData!.id), datasetUid);
+            const error = await DatasetBusiness.Delete(Number(req.UserData!.id), datasetUid);
 
             if (error) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, error, HttpStatusCode.BAD_REQUEST));
@@ -412,7 +412,7 @@ export class DatasetController {
 
             const datasetUid = String(req.body?.datasetUid ?? "").trim();
 
-            const error = await DatasetService.Process(Number(req.UserData!.id), datasetUid);
+            const error = await DatasetBusiness.Process(Number(req.UserData!.id), datasetUid);
 
             if (error) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, error, HttpStatusCode.BAD_REQUEST));

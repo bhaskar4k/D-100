@@ -4,7 +4,7 @@ import {
     MissingValueHandlingHistoryItem,
     StrategyNameRow
 } from "../entity/DatasetHistoryEntity";
-import { UserBusiness } from "./CommonBusiness";
+import { CommonBusiness } from "./CommonBusiness";
 import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { SafeJsonParse } from "../util/JsonUtil";
 import {
@@ -26,7 +26,7 @@ export class DatasetHistoryBusiness {
         UserId: number,
         DatasetUid: string
     ): Promise<MissingValueHandlingHistoryItem[] | string> {
-        const datasetIdOrError = await UserBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
             return datasetIdOrError;
         }
