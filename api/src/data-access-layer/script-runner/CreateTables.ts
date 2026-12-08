@@ -17,12 +17,12 @@ export async function CreateTables(): Promise<void> {
     await ExecuteTMenuMasterScript();
     await ExecuteTUserMasterScript();
     await ExecuteTDatasetScript();
-    await ExecuteTColumnScript();
     await ExecuteTDeletedDatasetScript();
+    await ExecuteTColumnScript();
     await ExecuteTLogScript();
     await ExecuteTMissingValueReplacementStrategyScript();
-    await ExecuteTDatasetColumnHistoryScript();
     await ExecuteTDatasetHistoryScript();
+    await ExecuteTDatasetColumnHistoryScript();
     await ExecuteTStorageMasterScript();
     await ExecuteTUserStorageScript();
 
