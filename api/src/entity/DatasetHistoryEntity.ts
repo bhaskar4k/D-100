@@ -31,6 +31,7 @@ export interface MissingValueHandlingHistoryItem {
 export interface DatasetOwnerIdRow extends RowDataPacket {
     id: number;
     created_by: number;
+    is_active: number;
 }
 
 export interface StrategyNameRow extends RowDataPacket {

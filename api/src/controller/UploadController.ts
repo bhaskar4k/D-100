@@ -33,6 +33,11 @@ export class UploadController {
 
             const result = await UploadBusiness.DoInitiate(String(req.UserData!.id), fileName, fileSize);
 
+            if (result === null) {
+                res.status(HttpStatusCode.OK).json(new ErrorDto(false, "An unexpected error occurred while initiating upload.", HttpStatusCode.BAD_REQUEST));
+                return;
+            }
+
             res.status(HttpStatusCode.OK).json(new SuccessDto(result, "Upload initiated successfully.", HttpStatusCode.OK));
         } catch (error) {
             await Logger.Error("Upload Initiate Error", error, req.UserData?.id);

@@ -8,6 +8,7 @@ import { FileUploadStatus } from "../enum/FileUploadStatus";
 import { GetAllowedExtensions } from "../util/UploadUtil";
 import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
+import { DatasetActionType } from "../enum/DatasetActionType";
 
 const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
 
@@ -56,7 +57,7 @@ export class UploadBusiness {
     }
 
 
-    static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult> {
+    static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult | null> {
         const extension = path.extname(FileName).toLowerCase();
         const uploadId = uuidv7();
         const totalChunks = Math.ceil(FileSize / ChunkSize);
@@ -71,7 +72,7 @@ export class UploadBusiness {
         try {
             await connection.beginTransaction();
 
-            await connection.execute(
+            const [insertResult] = await connection.execute<ResultSetHeader>(
                 `INSERT INTO T_DATASET
                     (dataset_uid, filename, extension, filesize, status, created_by, initiated_on)
                  VALUES (?, ?, ?, ?, ?, ?, NOW(3))`,
@@ -90,6 +91,15 @@ export class UploadBusiness {
                 // over it — just surface it so an operator can backfill the row.
                 await Logger.Info(`User ${UserId} has no T_USER_STORAGE row; used_storage not updated.`, UserId);
             }
+
+            const datasetId = insertResult.insertId;
+
+            await connection.execute(
+                `INSERT INTO T_DATASET_HISTORY
+                    (dataset_id, action_type, action_message)
+                 VALUES (?, ?, ?)`,
+                [datasetId, DatasetActionType.UPLOAD, "Dataset upload initiated."]
+            );
 
             await connection.commit();
         } catch (error) {
