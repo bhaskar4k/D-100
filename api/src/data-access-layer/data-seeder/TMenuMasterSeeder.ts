@@ -110,7 +110,7 @@ const menuItems: MenuSeed[] = [
     {
         active: 1,
         displayOrder: 6,
-        icon: "bi bi-tools",
+        icon: "bi bi-bar-chart-steps",
         label: "Audit History",
         parentLabel: null,
         route: null,
@@ -119,7 +119,16 @@ const menuItems: MenuSeed[] = [
         {
             active: 1,
             displayOrder: 1,
-            icon: "bi bi-bar-chart-steps",
+            icon: "bi bi-card-list",
+            label: "Dataset",
+            parentLabel: "Audit History",
+            route: "/audit-history/dataset",
+            access_type: MenuAccessType.Authenticated
+        },
+        {
+            active: 1,
+            displayOrder: 2,
+            icon: "bi bi-list-columns-reverse",
             label: "Dataset Column",
             parentLabel: "Audit History",
             route: null,

@@ -19,6 +19,7 @@ import { HistoryDuplicateHandlingComponent } from './page-components/audit-histo
 import { StorageControlComponent } from './page-components/storage-control/storage-control.component';
 import { MyProfileComponent } from './page-components/my-profile/my-profile.component';
 import { HistoryTransformationComponent } from './page-components/audit-history/dataset-column/history-transformation/history-transformation.component';
+import { HistoryDatasetComponent } from './page-components/audit-history/history-dataset/history-dataset.component';
 
 export const routes: Routes = [
   {
@@ -49,6 +50,8 @@ export const routes: Routes = [
           { path: 'data-cleaning/duplicate-handling', component: HandleDuplicateValueComponent },
 
           { path: 'processing', component: ProcessingBaseComponent },
+
+          { path: 'audit-history/dataset', component: HistoryDatasetComponent },
 
           { path: 'audit-history/dataset-column/missing-value-handling', component: HistoryMissingValueHandlingComponent },
           { path: 'audit-history/dataset-column/duplicate-handling', component: HistoryDuplicateHandlingComponent },

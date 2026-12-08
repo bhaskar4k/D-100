@@ -1,18 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { DatasetComponent } from './dataset.component';
+import { HistoryDatasetComponent } from './history-dataset.component';
 
-describe('DatasetComponent', () => {
-  let component: DatasetComponent;
-  let fixture: ComponentFixture<DatasetComponent>;
+describe('HistoryDatasetComponent', () => {
+  let component: HistoryDatasetComponent;
+  let fixture: ComponentFixture<HistoryDatasetComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DatasetComponent]
+      imports: [HistoryDatasetComponent]
     })
     .compileComponents();
 
-    fixture = TestBed.createComponent(DatasetComponent);
+    fixture = TestBed.createComponent(HistoryDatasetComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
