@@ -6,52 +6,13 @@ import {
     DatasetOwnerIdRow,
     StrategyNameRow
 } from "../entity/DatasetHistoryEntity";
-import { MissingValueHandlingStateEntity } from "../entity/audit/MissingValueHandlingEntity";
 import { DatasetColumnActionType } from "../enum/DatasetActionType";
-import { DataType } from "../enum/DataType";
 import { SafeJsonParse } from "../util/JsonUtil";
-
-
-// Pulls `replacement_strategy` off a parsed `extra_data` object. Returns null when it's
-// missing, empty, or the object is malformed.
-function ExtractReplacementStrategyEnumFromExtraData(extraData: unknown): string | null {
-    if (!extraData || typeof extraData !== "object" || Array.isArray(extraData)) {
-        return null;
-    }
-    const value = (extraData as { replacement_strategy?: unknown }).replacement_strategy;
-    return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-
-// Returns a shallow copy of extra_data with `replacement_strategy` removed. The strategy is
-// lifted to its own top-level `replacement_strategy_name` on the response, so keeping it on
-// extra_data would duplicate the field in the client payload.
-function StripReplacementStrategyFromExtraData(extraData: unknown): unknown {
-    if (!extraData || typeof extraData !== "object" || Array.isArray(extraData)) {
-        return extraData;
-    }
-    const { replacement_strategy, ...rest } = extraData as { replacement_strategy?: unknown } & Record<string, unknown>;
-    void replacement_strategy; // keeps TS from flagging the destructured var as unused
-    return rest;
-}
-
-
-// Returns a shallow copy of the column state with `datatype` resolved from its numeric
-// DataType id to its enum name (e.g. 1 -> "Integer"). The on-disk row keeps the id — we only
-// shape the outgoing payload here. State snapshots no longer carry `replacement_strategy`
-// (that moved to `extra_data`), so nothing to strip there anymore.
-function NormalizeColumnStateForClient(state: unknown): unknown {
-    if (!state || typeof state !== "object" || Array.isArray(state)) {
-        return state;
-    }
-    const { datatype, ...rest } = state as MissingValueHandlingStateEntity & Record<string, unknown>;
-
-    const datatypeName = typeof datatype === "number"
-        ? (DataType[datatype] ?? "Unknown")
-        : null;
-
-    return { ...rest, datatype: datatypeName };
-}
+import {
+    ExtractReplacementStrategyEnumFromExtraData,
+    StripReplacementStrategyFromExtraData,
+    NormalizeColumnStateForClient
+} from "../util/audit/MissingValueHandling";
 
 
 async function ResolveDatasetOwnership(DatasetUid: string, UserId: number): Promise<number | string> {
