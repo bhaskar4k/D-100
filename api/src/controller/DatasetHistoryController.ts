@@ -3,7 +3,7 @@ import { DatasetHistoryBusiness } from "../business/DatasetHistoryBusiness";
 import { SuccessDto } from "../dto/SuccessDto";
 import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
-import { DatasetHistoryActionType } from "../enum/DatasetHistoryActionType";
+import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { Logger } from "../log/Logger";
 
 export class DatasetHistoryController {
@@ -21,7 +21,7 @@ export class DatasetHistoryController {
             let result: unknown[] | string;
 
             switch (actionType) {
-                case DatasetHistoryActionType.MISSING_VALUE_HANDLING:
+                case DatasetColumnActionType.MISSING_VALUE_HANDLING:
                     result = await DatasetHistoryBusiness.DoGetMissingValueHandlingHistory(userId, datasetUid);
                     break;
 

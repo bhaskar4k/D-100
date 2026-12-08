@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS T_DATASET_HISTORY (
     id BIGINT NOT NULL AUTO_INCREMENT,
     dataset_id BIGINT NOT NULL,
-    action_type VARCHAR(100) NOT NULL COMMENT 'DatasetHistoryActionType enum value (e.g. MISSING_VALUE_HANDLING, DUPLICATE_HANDLING)',
+    action_type VARCHAR(100) NOT NULL COMMENT 'DatasetActionType enum value (e.g. MISSING_VALUE_HANDLING, DUPLICATE_HANDLING)',
     previous_state TEXT NOT NULL COMMENT 'JSON-serialized snapshot of the dataset before the action',
     current_state TEXT NOT NULL COMMENT 'JSON-serialized snapshot of the dataset after the action',
     extra_data TEXT NULL COMMENT 'JSON-serialized action-specific context',

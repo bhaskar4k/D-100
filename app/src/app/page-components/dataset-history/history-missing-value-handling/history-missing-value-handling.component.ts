@@ -12,7 +12,7 @@ import { PreviewDatasetComponent, PreviewDatasetDialogData } from '../../../page
 import { CustomAlertComponent } from '../../../page-components-shared/custom-alert/custom-alert.component';
 import { DatasetItem } from '../../../models/dataset.model';
 import {
-  DatasetHistoryActionType,
+  DatasetColumnActionType,
   MissingValueHandlingHistoryItem
 } from '../../../models/dataset-history.model';
 import { DatasetHistoryService } from '../../../services/dataset-history.service';
@@ -151,7 +151,7 @@ export class HistoryMissingValueHandlingComponent implements OnInit, OnDestroy {
     this.historySubscription?.unsubscribe();
 
     this.historySubscription = this.historyService
-      .GetHistory(datasetUid, DatasetHistoryActionType.MissingValueHandling)
+      .GetHistory(datasetUid, DatasetColumnActionType.MissingValueHandling)
       .subscribe({
         next: response => {
           this.MatProgressBar = false;

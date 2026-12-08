@@ -7,7 +7,7 @@ import {
     StrategyNameRow
 } from "../entity/DatasetHistoryEntity";
 import { MissingValueHandlingStateEntity } from "../entity/audit/MissingValueHandlingEntity";
-import { DatasetHistoryActionType } from "../enum/DatasetHistoryActionType";
+import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { DataType } from "../enum/DataType";
 import { SafeJsonParse } from "../util/JsonUtil";
 
@@ -119,7 +119,7 @@ export class DatasetHistoryBusiness {
                AND h.action_type = ?
                AND h.is_active = 1
              ORDER BY h.created_on DESC, h.id DESC`,
-            [datasetId, DatasetHistoryActionType.MISSING_VALUE_HANDLING]
+            [datasetId, DatasetColumnActionType.MISSING_VALUE_HANDLING]
         );
 
         // First pass: parse each row's JSON once and pull the strategy enum off extra_data.

@@ -4,7 +4,7 @@ import { ConnectionPool } from "../../data-access-layer/database";
 import { GetRabbitMqChannel } from "../../config/RabbitMqConfig";
 import { DatasetProcessingStatus } from "../../enum/DatasetProcessingStatus";
 import { TrueFalse } from "../../enum/CommonEnum";
-import { DatasetHistoryActionType } from "../../enum/DatasetHistoryActionType";
+import { DatasetColumnActionType } from "../../enum/DatasetActionType";
 import { RunPython } from "../../python-manager/PythonManager";
 import { Logger } from "../../log/Logger";
 import { BuildIngestFilePath } from "../../util/UploadUtil";
@@ -187,7 +187,7 @@ async function CommitSuccess(
              VALUES (?, ?, ?, ?, ?, ?)`,
             [
                 DatasetId,
-                DatasetHistoryActionType.MISSING_VALUE_HANDLING,
+                DatasetColumnActionType.MISSING_VALUE_HANDLING,
                 ColumnId,
                 JSON.stringify(previousState),
                 JSON.stringify(currentState),
