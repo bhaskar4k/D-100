@@ -113,7 +113,7 @@ export class DatasetHistoryBusiness {
                     h.extra_data,
                     h.is_active,
                     h.created_on
-             FROM T_DATASET_HISTORY h
+             FROM T_DATASET_COLUMN_HISTORY h
              LEFT JOIN T_COLUMN c ON c.id = h.column_id
              WHERE h.dataset_id = ?
                AND h.action_type = ?

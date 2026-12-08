@@ -111,7 +111,7 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 }
 
 
-// Writes the column's fresh metadata, the dataset's final status, a T_DATASET_HISTORY row
+// Writes the column's fresh metadata, the dataset's final status, a T_DATASET_COLUMN_HISTORY row
 // capturing the before/after column state, and (via ApplyIngestedSizeChange) the new
 // T_DATASET.filesize plus the owner's used_storage delta — all in one DB transaction, so a
 // partial failure never leaves one of these updated while the others are not.
@@ -182,7 +182,7 @@ async function CommitSuccess(
         const extraData = BuildMissingValueHandlingExtraData(StrategyEnum, ConstantValue);
 
         await connection.execute(
-            `INSERT INTO T_DATASET_HISTORY
+            `INSERT INTO T_DATASET_COLUMN_HISTORY
                 (dataset_id, action_type, column_id, previous_state, current_state, extra_data)
              VALUES (?, ?, ?, ?, ?, ?)`,
             [

@@ -2,10 +2,10 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
-export async function ExecuteTDatasetHistoryScript(): Promise<void> {
+export async function ExecuteTDatasetColumnHistoryScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),
-        "src/data-access-layer/scripts/T_DATASET_HISTORY.sql"
+        "src/data-access-layer/scripts/T_DATASET_COLUMN_HISTORY.sql"
     );
 
     const sql = await readFile(sqlFilePath, "utf-8");
@@ -13,5 +13,5 @@ export async function ExecuteTDatasetHistoryScript(): Promise<void> {
 
     await pool.query(sql);
 
-    console.log("✅ T_DATASET_HISTORY Table Initialized Successfully.");
+    console.log("✅ T_DATASET_COLUMN_HISTORY Table Initialized Successfully.");
 }
