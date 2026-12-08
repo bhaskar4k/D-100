@@ -157,11 +157,11 @@
   cursor: pointer;
 }
 
-/* Submenu */
+/* Submenu: each nesting level (--sb-depth, set by the template) indents 16px further. */
 .sb-subitem {
   height: 34px;
 
-  padding: 0 12px 0 42px;
+  padding: 0 12px 0 calc(42px + (var(--sb-depth, 1) - 1) * 16px);
 
   border-radius: 7px;
 
@@ -171,6 +171,14 @@
   font-weight: 400;
 
   margin-bottom: 1px;
+}
+
+/* A nested parent is a button styled as a submenu row */
+button.sb-subitem {
+  width: 100%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
 }
 
 /* Hover */
@@ -247,7 +255,8 @@ a.sb-item.active::before {
   transition: transform 0.2s ease;
 }
 
-.sb-item.expanded .sb-chevron {
+.sb-item.expanded .sb-chevron,
+.sb-subitem.expanded .sb-chevron {
   transform: rotate(180deg);
 }
 
@@ -265,8 +274,9 @@ a.sb-item.active::before {
     opacity 0.2s ease;
 }
 
+/* Large enough for nested open submenus; 240px clipped them. */
 .sb-submenu.open {
-  max-height: 240px;
+  max-height: 2000px;
   opacity: 1;
 }
 
@@ -317,6 +327,6 @@ a.sb-item.active::before {
 
 /* Expand submenu on click */
 .side-panel.closed .sb-submenu.open {
-  max-height: 240px;
+  max-height: 2000px;
   opacity: 1;
 }
