@@ -6,6 +6,7 @@ import { ExecuteTDeletedDatasetScript } from "./TDeletedDatasetRunner";
 import { ExecuteTLogScript } from "./TLogRunner";
 import { ExecuteTMissingValueReplacementStrategyScript } from "./TMissingValueReplacementStrategyRunner";
 import { ExecuteTDatasetColumnHistoryScript } from "./TDatasetColumnHistoryRunner";
+import { ExecuteTDatasetHistoryScript } from "./TDatasetHistoryRunner";
 import { ExecuteTStorageMasterScript } from "./TStorageMasterRunner";
 import { ExecuteTUserStorageScript } from "./TUserStorageRunner";
 
@@ -21,6 +22,7 @@ export async function CreateTables(): Promise<void> {
     await ExecuteTLogScript();
     await ExecuteTMissingValueReplacementStrategyScript();
     await ExecuteTDatasetColumnHistoryScript();
+    await ExecuteTDatasetHistoryScript();
     await ExecuteTStorageMasterScript();
     await ExecuteTUserStorageScript();
 
