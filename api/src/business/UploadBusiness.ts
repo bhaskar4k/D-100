@@ -9,6 +9,7 @@ import { GetAllowedExtensions } from "../util/UploadUtil";
 import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
 import { DatasetActionType } from "../enum/DatasetActionType";
+import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
 
 const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
 
@@ -188,14 +189,53 @@ export class UploadBusiness {
         }
 
         const pool = await ConnectionPool;
-        await pool.execute(
-            `UPDATE T_DATASET
-             SET status = ?,
-                 upload_completed_on = NOW(3),
-                 uploading_time = TIMESTAMPDIFF(MICROSECOND, initiated_on, NOW(3)) DIV 1000
-             WHERE dataset_uid = ?`,
-            [FileUploadStatus.COMPLETED, UploadId]
-        );
+        const connection = await pool.getConnection();
+
+        try {
+            await connection.beginTransaction();
+
+            const [updateResult] = await connection.execute<ResultSetHeader>(
+                `UPDATE T_DATASET
+                 SET status = ?,
+                    upload_completed_on = NOW(3),
+                    uploading_time = TIMESTAMPDIFF(MICROSECOND, initiated_on, NOW(3)) DIV 1000
+                 WHERE dataset_uid = ?`,
+                [FileUploadStatus.COMPLETED, UploadId]
+            );
+
+            if (updateResult.affectedRows === 0) {
+                await connection.rollback();
+                return "Dataset not found.";
+            }
+
+            const [ownerRows] = await connection.query<DatasetOwnerIdRow[]>(
+                `SELECT id, created_by, is_active
+                 FROM T_DATASET
+                 WHERE dataset_uid = ?
+                 LIMIT 1`,
+                [UploadId]
+            );
+
+            if (ownerRows.length === 0) {
+                throw new Error("Dataset not found.");
+            }
+
+            const dataset = ownerRows[0];
+
+            await connection.execute(
+                `INSERT INTO T_DATASET_HISTORY
+                 (dataset_id, action_type, action_message)
+                 VALUES (?, ?, ?)`,
+                [dataset.id, DatasetActionType.UPLOAD, "Dataset upload completed."]
+            );
+
+            await connection.commit();
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
 
         await RedisCaching.Delete([SessionKey(UploadId), ChunksKey(UploadId)]);
 
