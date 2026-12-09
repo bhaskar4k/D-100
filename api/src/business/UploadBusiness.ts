@@ -99,7 +99,7 @@ export class UploadBusiness {
                 `INSERT INTO T_DATASET_HISTORY
                     (dataset_id, action_type, action_message)
                  VALUES (?, ?, ?)`,
-                [datasetId, DatasetActionType.UPLOAD, "Dataset upload initiated."]
+                [datasetId, DatasetActionType.UPLOADING, "Dataset upload initiated."]
             );
 
             await connection.commit();
@@ -226,7 +226,7 @@ export class UploadBusiness {
                 `INSERT INTO T_DATASET_HISTORY
                  (dataset_id, action_type, action_message)
                  VALUES (?, ?, ?)`,
-                [dataset.id, DatasetActionType.UPLOAD, "Dataset upload completed."]
+                [dataset.id, DatasetActionType.UPLOADING, "Dataset upload completed."]
             );
 
             await connection.commit();

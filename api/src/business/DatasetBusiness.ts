@@ -240,13 +240,32 @@ export class DatasetBusiness {
             return "Dataset is already processed.";
         }
 
-        await pool.execute(
-            `UPDATE T_DATASET
-             SET processing_status = ?, processing_initiated_on = NULL,
-                 processing_completed_on = NULL, processing_time = NULL
-             WHERE id = ?`,
-            [DatasetProcessingStatus.IN_QUEUE, dataset.id]
-        );
+        const connection = await pool.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            await connection.execute(
+                `UPDATE T_DATASET
+                 SET processing_status = ?, processing_initiated_on = NULL,
+                     processing_completed_on = NULL, processing_time = NULL
+                 WHERE id = ?`,
+                [DatasetProcessingStatus.IN_QUEUE, dataset.id]
+            );
+
+            await DatasetBusiness.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.DATASET_PROCESSING_QUEUED,
+                "Dataset has been queued for processing."
+            );
+
+            await connection.commit();
+        } catch (error) {
+            try { await connection.rollback(); } catch { /* ignore */ }
+            throw error;
+        } finally {
+            connection.release();
+        }
 
         // Enqueue the primary key (not the uid) so consumers can read/update the row directly.
         const channel = GetRabbitMqChannel();
