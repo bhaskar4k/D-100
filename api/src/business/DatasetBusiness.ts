@@ -252,7 +252,7 @@ export class DatasetBusiness {
                 [DatasetProcessingStatus.IN_QUEUE, dataset.id]
             );
 
-            await DatasetBusiness.InsertIntoDatasetHistory(
+            await this.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.DATASET_PROCESSING_QUEUED,
@@ -672,7 +672,7 @@ export class DatasetBusiness {
                 [trimmed, datasetId]
             );
 
-            await DatasetBusiness.InsertIntoDatasetHistory(
+            await this.InsertIntoDatasetHistory(
                 connection,
                 datasetId,
                 DatasetActionType.DATASET_RENAMING,
@@ -806,7 +806,7 @@ export class DatasetBusiness {
                 ContextLabel: "column rename",
             });
 
-            await DatasetBusiness.InsertIntoDatasetHistory(
+            await this.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.COLUMN_RENAMING,
@@ -913,7 +913,7 @@ export class DatasetBusiness {
                 ContextLabel: "column delete",
             });
 
-            await DatasetBusiness.InsertIntoDatasetHistory(
+            await this.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.COLUMN_DELETION,
@@ -982,7 +982,7 @@ export class DatasetBusiness {
                 [dataset.id, autoDeletionTime]
             );
 
-            await DatasetBusiness.InsertIntoDatasetHistory(
+            await this.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.DATASET_DELETION,
@@ -1026,7 +1026,7 @@ export class DatasetBusiness {
                 [datasetIdOrError]
             );
 
-            await DatasetBusiness.InsertIntoDatasetHistory(
+            await this.InsertIntoDatasetHistory(
                 connection,
                 datasetIdOrError,
                 DatasetActionType.DATASET_RESTORATION,
