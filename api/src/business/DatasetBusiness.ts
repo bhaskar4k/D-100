@@ -17,7 +17,7 @@ import { SafeGetFileSize } from "../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../util/StorageAccountingUtil";
 import { Logger } from "../log/Logger";
 import { DatasetActionType } from "../enum/DatasetActionType";
-import { InsertDatasetHistory } from "../util/audit/DatasetHistory";
+import { PoolConnection } from "mysql2/promise";
 
 
 const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
@@ -81,6 +81,15 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
 
 
 export class DatasetBusiness {
+    // Writes one T_DATASET_HISTORY row on the caller's connection, so it commits or rolls back
+    static async InsertIntoDatasetHistory(connection: PoolConnection, DatasetId: number, ActionType: DatasetActionType, ActionMessage: string): Promise<void> {
+        await connection.execute(
+            `INSERT INTO T_DATASET_HISTORY (dataset_id, action_type, action_message)
+             VALUES (?, ?, ?)`,
+            [DatasetId, ActionType, ActionMessage]
+        );
+    }
+
     // Get all datasets for a user. Returns a page of datasets, along with the total number of
     // datasets and the total number of pages. Returns an error message when the user doesn't exist,
     // doesn't belong to the caller, or the page number is out of range; null when the page is empty.
@@ -644,7 +653,7 @@ export class DatasetBusiness {
                 [trimmed, datasetId]
             );
 
-            await InsertDatasetHistory(
+            await DatasetBusiness.InsertIntoDatasetHistory(
                 connection,
                 datasetId,
                 DatasetActionType.DATASET_RENAMING,
@@ -778,7 +787,7 @@ export class DatasetBusiness {
                 ContextLabel: "column rename",
             });
 
-            await InsertDatasetHistory(
+            await DatasetBusiness.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.COLUMN_RENAMING,
@@ -885,7 +894,7 @@ export class DatasetBusiness {
                 ContextLabel: "column delete",
             });
 
-            await InsertDatasetHistory(
+            await DatasetBusiness.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.COLUMN_DELETION,
@@ -954,7 +963,7 @@ export class DatasetBusiness {
                 [dataset.id, autoDeletionTime]
             );
 
-            await InsertDatasetHistory(
+            await DatasetBusiness.InsertIntoDatasetHistory(
                 connection,
                 dataset.id,
                 DatasetActionType.DATASET_DELETION,
@@ -998,7 +1007,7 @@ export class DatasetBusiness {
                 [datasetIdOrError]
             );
 
-            await InsertDatasetHistory(
+            await DatasetBusiness.InsertIntoDatasetHistory(
                 connection,
                 datasetIdOrError,
                 DatasetActionType.DATASET_RESTORATION,
