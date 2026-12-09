@@ -96,54 +96,10 @@ export class DatasetBusiness {
     }
 
 
-    // Returns every active dataset the user owns, in the same shape as GetDatasets but with
-    // no pagination and `autoDeletionTime` forced to null (the deletion schedule only matters
-    // for soft-deleted rows, which this endpoint never returns). Used by the dataset-selection
-    // dropdown which wants the whole list in one shot.
-    static async GetAllActiveDatasets(UserId: number): Promise<DatasetPage> {
-        try {
-            const pool = await ConnectionPool;
-            const { where, params } = BuildWhere(UserId, "", TrueFalse.True);
-
-            const [rows] = await pool.query<DatasetRow[]>(
-                `SELECT T_DATASET.dataset_uid, T_DATASET.filename, T_DATASET.extension,
-                        T_DATASET.filesize, T_DATASET.status, T_DATASET.created_on,
-                        T_DATASET.is_processed, T_DATASET.processing_status,
-                        T_DATASET.processing_completed_on, T_DATASET.modified_on,
-                        T_DATASET.is_active
-                 FROM T_DATASET
-                 ${where}
-                 ORDER BY T_DATASET.id DESC`,
-                params
-            );
-
-            const items = rows.map((row) => ({
-                datasetUid: row.dataset_uid,
-                fileName: row.filename,
-                extension: row.extension,
-                fileSize: Number(row.filesize),
-                status: row.status,
-                uploadedOn: row.created_on,
-                isProcessed: row.is_processed === TrueFalse.True ? true : false,
-                processingStatus: row.processing_status,
-                processingCompletedOn: row.processing_completed_on,
-                modifiedOn: row.modified_on,
-                isActive: row.is_active === TrueFalse.True ? true : false,
-                autoDeletionTime: null
-            }));
-
-            return {
-                items,
-                total: items.length,
-                page: 1,
-                pageSize: items.length
-            };
-        } catch (error: any) {
-            throw error;
-        }
-    }
-
-
+    // Internal helper for GetDatasets and GetDeletedDatasets. Returns a page of datasets, along
+    // with the total number of datasets and the total number of pages. Returns an error message
+    // when the user doesn't exist, doesn't belong to the caller, or the page number is out of range;
+    // null when the page is empty.
     private static async GetDatasetsByActive(UserId: number, Page: number, PageSize: number, Search: string, IsActive: TrueFalse): Promise<DatasetPage> {
         try {
             const pool = await ConnectionPool;
@@ -186,6 +142,54 @@ export class DatasetBusiness {
                 total: Number(countRows[0].total),
                 page: Page,
                 pageSize: PageSize
+            };
+        } catch (error: any) {
+            throw error;
+        }
+    }
+
+
+    // Returns every active dataset the user owns, in the same shape as GetDatasets but with
+    // no pagination and `autoDeletionTime` forced to null (the deletion schedule only matters
+    // for soft-deleted rows, which this endpoint never returns). Used by the dataset-selection
+    // dropdown which wants the whole list in one shot.
+    static async GetAllActiveDatasets(UserId: number): Promise<DatasetPage> {
+        try {
+            const pool = await ConnectionPool;
+            const { where, params } = BuildWhere(UserId, "", TrueFalse.True);
+
+            const [rows] = await pool.query<DatasetRow[]>(
+                `SELECT T_DATASET.dataset_uid, T_DATASET.filename, T_DATASET.extension,
+                        T_DATASET.filesize, T_DATASET.status, T_DATASET.created_on,
+                        T_DATASET.is_processed, T_DATASET.processing_status,
+                        T_DATASET.processing_completed_on, T_DATASET.modified_on,
+                        T_DATASET.is_active
+                 FROM T_DATASET
+                 ${where}
+                 ORDER BY T_DATASET.id DESC`,
+                params
+            );
+
+            const items = rows.map((row) => ({
+                datasetUid: row.dataset_uid,
+                fileName: row.filename,
+                extension: row.extension,
+                fileSize: Number(row.filesize),
+                status: row.status,
+                uploadedOn: row.created_on,
+                isProcessed: row.is_processed === TrueFalse.True ? true : false,
+                processingStatus: row.processing_status,
+                processingCompletedOn: row.processing_completed_on,
+                modifiedOn: row.modified_on,
+                isActive: row.is_active === TrueFalse.True ? true : false,
+                autoDeletionTime: null
+            }));
+
+            return {
+                items,
+                total: items.length,
+                page: 1,
+                pageSize: items.length
             };
         } catch (error: any) {
             throw error;
@@ -391,6 +395,52 @@ export class DatasetBusiness {
     }
 
 
+    // Resolves the raw uploaded file for a dataset so it can be streamed as-is. Used for the
+    // "download the original" path, which skips the Python conversion step and is the only
+    // option for unprocessed datasets (the parquet mirror has not been built yet). Returns an
+    // error message when the dataset is missing, not the caller's, deleted, its upload is not
+    // complete, or when the raw file is unexpectedly missing on disk.
+    static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
+        }
+
+        const pool = await ConnectionPool;
+
+        const [rows] = await pool.query<DatasetDetailRow[]>(
+            `SELECT id, dataset_uid, filename, extension, status, created_by, is_active
+             FROM T_DATASET
+             WHERE dataset_uid = ?
+             LIMIT 1`,
+            [DatasetUid]
+        );
+
+        const dataset = rows[0];
+
+        if (dataset.status !== FileUploadStatus.COMPLETED) {
+            return "Dataset upload is not completed yet.";
+        }
+
+        const filePath = BuildRawFilePath(DatasetUid, RAW_UPLOAD_PATH!, UploadedFileName, dataset.extension);
+
+        if (!fs.existsSync(filePath)) {
+            return "Raw dataset file is missing on disk.";
+        }
+
+        // Serve the file under the user-facing name (what they uploaded), not the internal
+        // UploadedFile placeholder we stored on disk.
+        const safeBase = SanitizeDownloadBaseName(dataset.filename);
+        const suggestedDownloadName = `${safeBase}${dataset.extension}`;
+
+        return {
+            datasetUid: dataset.dataset_uid,
+            filePath,
+            suggestedDownloadName
+        };
+    }
+
+
     // Validates ownership + processing state, then asks the data-polish-py side to write the download
     // artifact(s) into a dedicated scratch folder for this (user, dataset). Returns a plan the
     // UI uses to trigger the follow-up GET /Dataset/DownloadIngestedDataset/:datasetUid call.
@@ -542,52 +592,6 @@ export class DatasetBusiness {
     // Exposed so the controller can turn a DatasetDownloadPlan back into a concrete folder.
     static GetIngestedDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
         return BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
-    }
-
-
-    // Resolves the raw uploaded file for a dataset so it can be streamed as-is. Used for the
-    // "download the original" path, which skips the Python conversion step and is the only
-    // option for unprocessed datasets (the parquet mirror has not been built yet). Returns an
-    // error message when the dataset is missing, not the caller's, deleted, its upload is not
-    // complete, or when the raw file is unexpectedly missing on disk.
-    static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
-        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
-        if (typeof datasetIdOrError === "string") {
-            return datasetIdOrError;
-        }
-
-        const pool = await ConnectionPool;
-
-        const [rows] = await pool.query<DatasetDetailRow[]>(
-            `SELECT id, dataset_uid, filename, extension, status, created_by, is_active
-             FROM T_DATASET
-             WHERE dataset_uid = ?
-             LIMIT 1`,
-            [DatasetUid]
-        );
-
-        const dataset = rows[0];
-
-        if (dataset.status !== FileUploadStatus.COMPLETED) {
-            return "Dataset upload is not completed yet.";
-        }
-
-        const filePath = BuildRawFilePath(DatasetUid, RAW_UPLOAD_PATH!, UploadedFileName, dataset.extension);
-
-        if (!fs.existsSync(filePath)) {
-            return "Raw dataset file is missing on disk.";
-        }
-
-        // Serve the file under the user-facing name (what they uploaded), not the internal
-        // UploadedFile placeholder we stored on disk.
-        const safeBase = SanitizeDownloadBaseName(dataset.filename);
-        const suggestedDownloadName = `${safeBase}${dataset.extension}`;
-
-        return {
-            datasetUid: dataset.dataset_uid,
-            filePath,
-            suggestedDownloadName
-        };
     }
 
 
