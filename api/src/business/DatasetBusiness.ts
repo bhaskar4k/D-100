@@ -7,7 +7,7 @@ import { DatasetProcessingStatus } from "../enum/DatasetProcessingStatus";
 import { DatasetCountRow, DatasetPage, DatasetRow } from "../entity/DatasetEntity";
 import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
 import { StatusLabels } from "../enum/FileUploadStatus";
-import { DatasetColumnItem, DatasetColumnRow, DatasetDetailItem, DatasetDetailResult, DatasetDetailRow, DatasetOwnerRow, ColumnLookupRow, DatasetPreviewResult, DatasetPreviewColumn, DatasetDownloadPlan, DatasetRawDownloadPlan } from "../entity/DatasetEntity";
+import { DatasetColumnItem, DatasetColumnRow, DatasetDetailItem, DatasetDetailResult, DatasetDetailRow, DatasetOwnerRow, DatasetNameRow, ColumnLookupRow, DatasetPreviewResult, DatasetPreviewColumn, DatasetDownloadPlan, DatasetRawDownloadPlan } from "../entity/DatasetEntity";
 import { Status, TrueFalse } from "../enum/CommonEnum";
 import { CommonBusiness } from "./CommonBusiness";
 import { DownloadedFileType } from "../enum/DownloadedFileType";
@@ -16,6 +16,8 @@ import { BuildDownloadFolderPath, BuildIngestFilePath, BuildRawFilePath, Sanitiz
 import { SafeGetFileSize } from "../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../util/StorageAccountingUtil";
 import { Logger } from "../log/Logger";
+import { DatasetActionType } from "../enum/DatasetActionType";
+import { InsertDatasetHistory } from "../util/audit/DatasetHistory";
 
 
 const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
@@ -613,14 +615,46 @@ export class DatasetBusiness {
             return "Dataset name contains invalid characters.";
         }
 
+        const datasetId = datasetIdOrError;
         const pool = await ConnectionPool;
 
-        await pool.execute(
-            `UPDATE T_DATASET SET filename = ?, modified_on = NOW(3) WHERE id = ?`,
-            [trimmed, datasetIdOrError]
+        // The previous name is only needed for the history message.
+        const [nameRows] = await pool.query<DatasetNameRow[]>(
+            `SELECT filename FROM T_DATASET WHERE id = ? LIMIT 1`,
+            [datasetId]
         );
 
-        return null;
+        const previousName = nameRows[0].filename;
+
+        // Nothing changed, so there is nothing to update or record.
+        if (previousName === trimmed) {
+            return "You can not rename the dataset to the same name it already has.";
+        }
+
+        const connection = await pool.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            await connection.execute(
+                `UPDATE T_DATASET SET filename = ?, modified_on = NOW(3) WHERE id = ?`,
+                [trimmed, datasetId]
+            );
+
+            await InsertDatasetHistory(
+                connection,
+                datasetId,
+                DatasetActionType.DATASET_RENAMING,
+                `Renamed dataset from [${previousName}] to [${trimmed}].`
+            );
+
+            await connection.commit();
+            return null;
+        } catch (error) {
+            try { await connection.rollback(); } catch { /* ignore */ }
+            throw error;
+        } finally {
+            connection.release();
+        }
     }
 
 
@@ -740,6 +774,13 @@ export class DatasetBusiness {
                 ContextLabel: "column rename",
             });
 
+            await InsertDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.COLUMN_RENAMING,
+                `Renamed column name from [${oldName}] to [${trimmed}].`
+            );
+
             await connection.commit();
             return null;
         } catch (error) {
@@ -840,6 +881,13 @@ export class DatasetBusiness {
                 ContextLabel: "column delete",
             });
 
+            await InsertDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.COLUMN_DELETION,
+                `Deleted column [${columnName}].`
+            );
+
             await connection.commit();
             return null;
         } catch (error) {
@@ -902,6 +950,13 @@ export class DatasetBusiness {
                 [dataset.id, autoDeletionTime]
             );
 
+            await InsertDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.DATASET_DELETION,
+                "Deleted dataset. Moved into recycle bin."
+            );
+
             await connection.commit();
             return null;
         } catch (error) {
@@ -937,6 +992,13 @@ export class DatasetBusiness {
             await connection.execute(
                 `DELETE FROM T_DELETED_DATASET WHERE dataset_id = ?`,
                 [datasetIdOrError]
+            );
+
+            await InsertDatasetHistory(
+                connection,
+                datasetIdOrError,
+                DatasetActionType.DATASET_RESTORATION,
+                "Restored deleted dataset from recycle bin."
             );
 
             await connection.commit();
