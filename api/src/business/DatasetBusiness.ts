@@ -7,41 +7,25 @@ import { DatasetProcessingStatus } from "../enum/DatasetProcessingStatus";
 import { DatasetCountRow, DatasetPage, DatasetRow } from "../entity/DatasetEntity";
 import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
 import { StatusLabels } from "../enum/FileUploadStatus";
-import { DatasetColumnItem, DatasetColumnRow, DatasetDetailItem, DatasetDetailResult, DatasetDetailRow, DatasetOwnerRow, ColumnLookupRow, DatasetPreviewResult, DatasetPreviewColumn, DatasetDownloadPlan, DatasetRawDownloadPlan } from "../entity/DatasetEntity";
+import { DatasetColumnItem, DatasetColumnRow, DatasetDetailItem, DatasetDetailResult, DatasetDetailRow, DatasetOwnerRow, DatasetNameRow, ColumnLookupRow, DatasetPreviewResult, DatasetPreviewColumn, DatasetDownloadPlan, DatasetRawDownloadPlan } from "../entity/DatasetEntity";
 import { Status, TrueFalse } from "../enum/CommonEnum";
 import { CommonBusiness } from "./CommonBusiness";
 import { DownloadedFileType } from "../enum/DownloadedFileType";
 import { RunPython } from "../python-manager/PythonManager";
-import { BuildDownloadFolderPath, BuildIngestFilePath, BuildRawFilePath, SanitizeDownloadBaseName } from "../util/UploadUtil";
+import { BuildDatasetDownloadFolderPath, BuildIngestFilePath, BuildRawFilePath, SanitizeDownloadBaseName } from "../util/DatasetUtil";
 import { SafeGetFileSize } from "../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../util/StorageAccountingUtil";
 import { Logger } from "../log/Logger";
+import { DatasetActionType } from "../enum/DatasetActionType";
+import { PoolConnection } from "mysql2/promise";
 
-
-const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
-const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
-const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 
 
 const PythonProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_MS) || 30 * 60 * 1000;
 const AutoDeletionDays = Number(process.env.AUTO_DELETION_TIME_IN_DAYS) || 30;
 const SecondsPerDay = 24 * 60 * 60;
 const TopNRowDatasetPreview = Math.max(1, Number(process.env.TOP_N_ROW_DATASET_PREVIEW) || 1000);
-const DOWNLOAD_TEMP_PATH = process.env.DOWNLOAD_TEMP_PATH;
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
-
-
-if (!RAW_UPLOAD_PATH) {
-    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
-}
-
-if (!INGEST_UPLOAD_PATH) {
-    throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
-}
-
-if (!DOWNLOAD_TEMP_PATH) {
-    throw new Error("DOWNLOAD_TEMP_PATH is not configured in .env");
-}
 
 
 
@@ -79,6 +63,15 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
 
 
 export class DatasetBusiness {
+    // Writes one T_DATASET_HISTORY row on the caller's connection, so it commits or rolls back
+    static async InsertIntoDatasetHistory(connection: PoolConnection, DatasetId: number, ActionType: DatasetActionType, ActionMessage: string): Promise<void> {
+        await connection.execute(
+            `INSERT INTO T_DATASET_HISTORY (dataset_id, action_type, action_message)
+             VALUES (?, ?, ?)`,
+            [DatasetId, ActionType, ActionMessage]
+        );
+    }
+
     // Get all datasets for a user. Returns a page of datasets, along with the total number of
     // datasets and the total number of pages. Returns an error message when the user doesn't exist,
     // doesn't belong to the caller, or the page number is out of range; null when the page is empty.
@@ -91,6 +84,59 @@ export class DatasetBusiness {
     // "Deleted datasets" view and the restore workflow.
     static async GetDeletedDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
         return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.False);
+    }
+
+
+    // Internal helper for GetDatasets and GetDeletedDatasets. Returns a page of datasets, along
+    // with the total number of datasets and the total number of pages. Returns an error message
+    // when the user doesn't exist, doesn't belong to the caller, or the page number is out of range;
+    // null when the page is empty.
+    private static async GetDatasetsByActive(UserId: number, Page: number, PageSize: number, Search: string, IsActive: TrueFalse): Promise<DatasetPage> {
+        try {
+            const pool = await ConnectionPool;
+            const { where, params } = BuildWhere(UserId, Search, IsActive);
+
+            const [countRows] = await pool.query<DatasetCountRow[]>(
+                `SELECT COUNT(*) AS total FROM T_DATASET ${where}`,
+                params
+            );
+
+            const [rows] = await pool.query<DatasetRow[]>(
+                `SELECT T_DATASET.dataset_uid, T_DATASET.filename, T_DATASET.extension,
+                        T_DATASET.filesize, T_DATASET.status, T_DATASET.created_on,
+                        T_DATASET.is_processed, T_DATASET.processing_status,
+                        T_DATASET.processing_completed_on, T_DATASET.modified_on,
+                        T_DATASET.is_active, T_DELETED_DATASET.auto_deletion_time
+                 FROM T_DATASET
+                 LEFT JOIN T_DELETED_DATASET ON T_DELETED_DATASET.dataset_id = T_DATASET.id
+                 ${where}
+                 ORDER BY T_DATASET.id DESC
+                 LIMIT ? OFFSET ?`,
+                [...params, PageSize, (Page - 1) * PageSize]
+            );
+
+            return {
+                items: rows.map((row) => ({
+                    datasetUid: row.dataset_uid,
+                    fileName: row.filename,
+                    extension: row.extension,
+                    fileSize: Number(row.filesize),
+                    status: row.status,
+                    uploadedOn: row.created_on,
+                    isProcessed: row.is_processed === TrueFalse.True ? true : false,
+                    processingStatus: row.processing_status,
+                    processingCompletedOn: row.processing_completed_on,
+                    modifiedOn: row.modified_on,
+                    isActive: row.is_active === TrueFalse.True ? true : false,
+                    autoDeletionTime: row.auto_deletion_time === null ? null : Number(row.auto_deletion_time)
+                })),
+                total: Number(countRows[0].total),
+                page: Page,
+                pageSize: PageSize
+            };
+        } catch (error: any) {
+            throw error;
+        }
     }
 
 
@@ -142,55 +188,6 @@ export class DatasetBusiness {
     }
 
 
-    private static async GetDatasetsByActive(UserId: number, Page: number, PageSize: number, Search: string, IsActive: TrueFalse): Promise<DatasetPage> {
-        try {
-            const pool = await ConnectionPool;
-            const { where, params } = BuildWhere(UserId, Search, IsActive);
-
-            const [countRows] = await pool.query<DatasetCountRow[]>(
-                `SELECT COUNT(*) AS total FROM T_DATASET ${where}`,
-                params
-            );
-
-            const [rows] = await pool.query<DatasetRow[]>(
-                `SELECT T_DATASET.dataset_uid, T_DATASET.filename, T_DATASET.extension,
-                        T_DATASET.filesize, T_DATASET.status, T_DATASET.created_on,
-                        T_DATASET.is_processed, T_DATASET.processing_status,
-                        T_DATASET.processing_completed_on, T_DATASET.modified_on,
-                        T_DATASET.is_active, T_DELETED_DATASET.auto_deletion_time
-                 FROM T_DATASET
-                 LEFT JOIN T_DELETED_DATASET ON T_DELETED_DATASET.dataset_id = T_DATASET.id
-                 ${where}
-                 ORDER BY T_DATASET.id DESC
-                 LIMIT ? OFFSET ?`,
-                [...params, PageSize, (Page - 1) * PageSize]
-            );
-
-            return {
-                items: rows.map((row) => ({
-                    datasetUid: row.dataset_uid,
-                    fileName: row.filename,
-                    extension: row.extension,
-                    fileSize: Number(row.filesize),
-                    status: row.status,
-                    uploadedOn: row.created_on,
-                    isProcessed: row.is_processed === TrueFalse.True ? true : false,
-                    processingStatus: row.processing_status,
-                    processingCompletedOn: row.processing_completed_on,
-                    modifiedOn: row.modified_on,
-                    isActive: row.is_active === TrueFalse.True ? true : false,
-                    autoDeletionTime: row.auto_deletion_time === null ? null : Number(row.auto_deletion_time)
-                })),
-                total: Number(countRows[0].total),
-                page: Page,
-                pageSize: PageSize
-            };
-        } catch (error: any) {
-            throw error;
-        }
-    }
-
-
     // Enqueues a completed dataset for background processing. Returns an error message when the
     // dataset doesn't exist, doesn't belong to the caller, or isn't eligible for processing; null
     // once it has been marked IN_QUEUE and its primary key published to RabbitMQ.
@@ -225,13 +222,32 @@ export class DatasetBusiness {
             return "Dataset is already processed.";
         }
 
-        await pool.execute(
-            `UPDATE T_DATASET
-             SET processing_status = ?, processing_initiated_on = NULL,
-                 processing_completed_on = NULL, processing_time = NULL
-             WHERE id = ?`,
-            [DatasetProcessingStatus.IN_QUEUE, dataset.id]
-        );
+        const connection = await pool.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            await connection.execute(
+                `UPDATE T_DATASET
+                 SET processing_status = ?, processing_initiated_on = NULL,
+                     processing_completed_on = NULL, processing_time = NULL
+                 WHERE id = ?`,
+                [DatasetProcessingStatus.IN_QUEUE, dataset.id]
+            );
+
+            await this.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.DATASET_PROCESSING_QUEUED,
+                "Dataset has been queued for processing."
+            );
+
+            await connection.commit();
+        } catch (error) {
+            try { await connection.rollback(); } catch { /* ignore */ }
+            throw error;
+        } finally {
+            connection.release();
+        }
 
         // Enqueue the primary key (not the uid) so consumers can read/update the row directly.
         const channel = GetRabbitMqChannel();
@@ -356,7 +372,7 @@ export class DatasetBusiness {
             return "No columns are available for this dataset.";
         }
 
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         const response = await RunPython<Record<string, unknown>[]>(
             "PreviewDataset",
@@ -385,6 +401,52 @@ export class DatasetBusiness {
             rows: response.data,
             rowCount: dataset.row_count === null ? null : Number(dataset.row_count),
             topN: TopNRowDatasetPreview
+        };
+    }
+
+
+    // Resolves the raw uploaded file for a dataset so it can be streamed as-is. Used for the
+    // "download the original" path, which skips the Python conversion step and is the only
+    // option for unprocessed datasets (the parquet mirror has not been built yet). Returns an
+    // error message when the dataset is missing, not the caller's, deleted, its upload is not
+    // complete, or when the raw file is unexpectedly missing on disk.
+    static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
+        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
+        if (typeof datasetIdOrError === "string") {
+            return datasetIdOrError;
+        }
+
+        const pool = await ConnectionPool;
+
+        const [rows] = await pool.query<DatasetDetailRow[]>(
+            `SELECT id, dataset_uid, filename, extension, status, created_by, is_active
+             FROM T_DATASET
+             WHERE dataset_uid = ?
+             LIMIT 1`,
+            [DatasetUid]
+        );
+
+        const dataset = rows[0];
+
+        if (dataset.status !== FileUploadStatus.COMPLETED) {
+            return "Dataset upload is not completed yet.";
+        }
+
+        const filePath = BuildRawFilePath(DatasetUid, dataset.extension);
+
+        if (!fs.existsSync(filePath)) {
+            return "Raw dataset file is missing on disk.";
+        }
+
+        // Serve the file under the user-facing name (what they uploaded), not the internal
+        // UploadedFile placeholder we stored on disk.
+        const safeBase = SanitizeDownloadBaseName(dataset.filename);
+        const suggestedDownloadName = `${safeBase}${dataset.extension}`;
+
+        return {
+            datasetUid: dataset.dataset_uid,
+            filePath,
+            suggestedDownloadName
         };
     }
 
@@ -424,8 +486,8 @@ export class DatasetBusiness {
         }
 
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
-        const destinationFolderPath = BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         const response = await RunPython<{ files: string[]; format: "excel" | "csv" | "parquet" }>(
             "GenerateDownloadableIngestedDatasetFile",
@@ -485,7 +547,7 @@ export class DatasetBusiness {
             return "Dataset is not processed yet.";
         }
 
-        const destinationFolderPath = BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
 
         let entries: string[];
@@ -539,53 +601,7 @@ export class DatasetBusiness {
 
     // Exposed so the controller can turn a DatasetDownloadPlan back into a concrete folder.
     static GetIngestedDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
-        return BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
-    }
-
-
-    // Resolves the raw uploaded file for a dataset so it can be streamed as-is. Used for the
-    // "download the original" path, which skips the Python conversion step and is the only
-    // option for unprocessed datasets (the parquet mirror has not been built yet). Returns an
-    // error message when the dataset is missing, not the caller's, deleted, its upload is not
-    // complete, or when the raw file is unexpectedly missing on disk.
-    static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
-        const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
-        if (typeof datasetIdOrError === "string") {
-            return datasetIdOrError;
-        }
-
-        const pool = await ConnectionPool;
-
-        const [rows] = await pool.query<DatasetDetailRow[]>(
-            `SELECT id, dataset_uid, filename, extension, status, created_by, is_active
-             FROM T_DATASET
-             WHERE dataset_uid = ?
-             LIMIT 1`,
-            [DatasetUid]
-        );
-
-        const dataset = rows[0];
-
-        if (dataset.status !== FileUploadStatus.COMPLETED) {
-            return "Dataset upload is not completed yet.";
-        }
-
-        const filePath = BuildRawFilePath(DatasetUid, RAW_UPLOAD_PATH!, UploadedFileName, dataset.extension);
-
-        if (!fs.existsSync(filePath)) {
-            return "Raw dataset file is missing on disk.";
-        }
-
-        // Serve the file under the user-facing name (what they uploaded), not the internal
-        // UploadedFile placeholder we stored on disk.
-        const safeBase = SanitizeDownloadBaseName(dataset.filename);
-        const suggestedDownloadName = `${safeBase}${dataset.extension}`;
-
-        return {
-            datasetUid: dataset.dataset_uid,
-            filePath,
-            suggestedDownloadName
-        };
+        return BuildDatasetDownloadFolderPath(UserId, DatasetUid);
     }
 
 
@@ -613,14 +629,46 @@ export class DatasetBusiness {
             return "Dataset name contains invalid characters.";
         }
 
+        const datasetId = datasetIdOrError;
         const pool = await ConnectionPool;
 
-        await pool.execute(
-            `UPDATE T_DATASET SET filename = ?, modified_on = NOW(3) WHERE id = ?`,
-            [trimmed, datasetIdOrError]
+        // The previous name is only needed for the history message.
+        const [nameRows] = await pool.query<DatasetNameRow[]>(
+            `SELECT filename FROM T_DATASET WHERE id = ? LIMIT 1`,
+            [datasetId]
         );
 
-        return null;
+        const previousName = nameRows[0].filename;
+
+        // Nothing changed, so there is nothing to update or record.
+        if (previousName === trimmed) {
+            return "You can not rename the dataset to the same name it already has.";
+        }
+
+        const connection = await pool.getConnection();
+        try {
+            await connection.beginTransaction();
+
+            await connection.execute(
+                `UPDATE T_DATASET SET filename = ?, modified_on = NOW(3) WHERE id = ?`,
+                [trimmed, datasetId]
+            );
+
+            await this.InsertIntoDatasetHistory(
+                connection,
+                datasetId,
+                DatasetActionType.DATASET_RENAMING,
+                `Renamed dataset from [${previousName}] to [${trimmed}].`
+            );
+
+            await connection.commit();
+            return null;
+        } catch (error) {
+            try { await connection.rollback(); } catch { /* ignore */ }
+            throw error;
+        } finally {
+            connection.release();
+        }
     }
 
 
@@ -684,7 +732,7 @@ export class DatasetBusiness {
             return null;
         }
 
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         // Pre-rewrite size — captured before the transaction opens so we can apply the size
         // delta to used_storage after Python rewrites the parquet. A rename usually nudges
@@ -740,6 +788,13 @@ export class DatasetBusiness {
                 ContextLabel: "column rename",
             });
 
+            await this.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.COLUMN_RENAMING,
+                `Renamed column name from [${oldName}] to [${trimmed}].`
+            );
+
             await connection.commit();
             return null;
         } catch (error) {
@@ -792,7 +847,7 @@ export class DatasetBusiness {
         }
 
         const columnName = columnRows[0].column_name;
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         // Pre-rewrite size — captured before the transaction opens so we can apply the
         // (usually negative) delta to used_storage after Python shrinks the parquet.
@@ -839,6 +894,13 @@ export class DatasetBusiness {
                 SizeAfter: sizeAfter,
                 ContextLabel: "column delete",
             });
+
+            await this.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.COLUMN_DELETION,
+                `Deleted column [${columnName}].`
+            );
 
             await connection.commit();
             return null;
@@ -902,6 +964,13 @@ export class DatasetBusiness {
                 [dataset.id, autoDeletionTime]
             );
 
+            await this.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.DATASET_DELETION,
+                "Deleted dataset. Moved into recycle bin."
+            );
+
             await connection.commit();
             return null;
         } catch (error) {
@@ -937,6 +1006,13 @@ export class DatasetBusiness {
             await connection.execute(
                 `DELETE FROM T_DELETED_DATASET WHERE dataset_id = ?`,
                 [datasetIdOrError]
+            );
+
+            await this.InsertIntoDatasetHistory(
+                connection,
+                datasetIdOrError,
+                DatasetActionType.DATASET_RESTORATION,
+                "Restored deleted dataset from recycle bin."
             );
 
             await connection.commit();
