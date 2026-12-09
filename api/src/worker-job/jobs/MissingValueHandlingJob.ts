@@ -7,7 +7,7 @@ import { TrueFalse } from "../../enum/CommonEnum";
 import { DatasetColumnActionType } from "../../enum/DatasetActionType";
 import { RunPython } from "../../python-manager/PythonManager";
 import { Logger } from "../../log/Logger";
-import { BuildIngestFilePath } from "../../util/UploadUtil";
+import { BuildIngestFilePath } from "../../util/DatasetUtil";
 import { SafeGetFileSize } from "../../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../../util/StorageAccountingUtil";
 import { MissingValueHandlingQueuePayload } from "../../entity/DataCleaningEntity";
@@ -26,17 +26,9 @@ interface DatasetOwnerLookupRow extends RowDataPacket {
 }
 
 
-const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
-const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 const ProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_MS) || 30 * 60 * 1000;
 const MaxParallelProcessing = Math.max(1, Number(process.env.MISSING_VALUE_HANDLING_MAX_PARALLEL) || 5);
 const MissingValueHandlingQueue = process.env.RABBITMQ_MISSING_VALUE_HANDLING_QUEUE_NAME || "MISSING_VALUE_HANDLING";
-
-
-if (!INGEST_UPLOAD_PATH) {
-    throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
-}
-
 
 
 // Caps how many missing-value handling jobs process concurrently across ticks.
@@ -220,7 +212,7 @@ async function DeleteBackup(BackupPath: string): Promise<void> {
 
 
 async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload): Promise<void> {
-    const FilePath = BuildIngestFilePath(Payload.datasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+    const FilePath = BuildIngestFilePath(Payload.datasetUid);
 
     let backupPath: string | null = null;
 

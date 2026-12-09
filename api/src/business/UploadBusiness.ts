@@ -5,22 +5,17 @@ import { v7 as uuidv7, validate as IsValidUuid } from "uuid";
 import { RedisCaching } from "../caching/RedisCaching";
 import { ConnectionPool } from "../data-access-layer/database";
 import { FileUploadStatus } from "../enum/FileUploadStatus";
-import { GetAllowedExtensions } from "../util/UploadUtil";
+import { BuildRawFilePath, GetAllowedExtensions } from "../util/DatasetUtil";
 import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
 import { DatasetActionType } from "../enum/DatasetActionType";
 import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
+import { DatasetBusiness } from "./DatasetBusiness";
 
-const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
-
-if (!RAW_UPLOAD_PATH) {
-    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
-}
 
 export const ChunkSize = (Number(process.env.UPLOAD_CHUNK_SIZE_MB) || 8) * 1024 * 1024;
 
 const UploadSessionTtlSeconds = Number(process.env.UPLOAD_SESSION_TTL_SECONDS) || 24 * 60 * 60;
-const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 
 
 function SessionKey(UploadId: string): string {
@@ -29,10 +24,6 @@ function SessionKey(UploadId: string): string {
 
 function ChunksKey(UploadId: string): string {
     return `UPLOAD-${UploadId}-CHUNKS`;
-}
-
-function GetFilePath(UploadId: string, Extension: string): string {
-    return path.join(path.resolve(RAW_UPLOAD_PATH!), UploadId, `${UploadedFileName}${Extension}`);
 }
 
 async function GetSession(UploadId: string, UserId: string): Promise<UploadSession | null> {
@@ -53,11 +44,6 @@ async function GetSession(UploadId: string, UserId: string): Promise<UploadSessi
 
 
 export class UploadBusiness {
-    static IsSupportedFile(FileName: string): boolean {
-        return GetAllowedExtensions().includes(path.extname(FileName).toLowerCase());
-    }
-
-
     static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult | null> {
         const extension = path.extname(FileName).toLowerCase();
         const uploadId = uuidv7();
@@ -95,11 +81,11 @@ export class UploadBusiness {
 
             const datasetId = insertResult.insertId;
 
-            await connection.execute(
-                `INSERT INTO T_DATASET_HISTORY
-                    (dataset_id, action_type, action_message)
-                 VALUES (?, ?, ?)`,
-                [datasetId, DatasetActionType.UPLOAD, "Dataset upload initiated."]
+            await DatasetBusiness.InsertIntoDatasetHistory(
+                connection,
+                datasetId,
+                DatasetActionType.UPLOADING,
+                "Dataset upload initiated."
             );
 
             await connection.commit();
@@ -110,7 +96,7 @@ export class UploadBusiness {
             connection.release();
         }
 
-        const filePath = GetFilePath(uploadId, extension);
+        const filePath = BuildRawFilePath(uploadId, extension);
         await fs.mkdir(path.dirname(filePath), { recursive: true });
 
         const handle = await fs.open(filePath, "w");
@@ -149,7 +135,7 @@ export class UploadBusiness {
             return `Invalid chunk size. Expected ${expectedLength} bytes.`;
         }
 
-        const handle = await fs.open(GetFilePath(UploadId, session.extension), "r+");
+        const handle = await fs.open(BuildRawFilePath(UploadId, session.extension), "r+");
         try {
             await handle.write(Data, 0, Data.length, offset);
         } finally {
@@ -182,7 +168,7 @@ export class UploadBusiness {
             return `Upload incomplete. Received ${received} of ${session.totalChunks} chunks.`;
         }
 
-        const stat = await fs.stat(GetFilePath(UploadId, session.extension));
+        const stat = await fs.stat(BuildRawFilePath(UploadId, session.extension));
 
         if (stat.size !== session.fileSize) {
             return "Uploaded file size does not match.";
@@ -222,11 +208,11 @@ export class UploadBusiness {
 
             const dataset = ownerRows[0];
 
-            await connection.execute(
-                `INSERT INTO T_DATASET_HISTORY
-                 (dataset_id, action_type, action_message)
-                 VALUES (?, ?, ?)`,
-                [dataset.id, DatasetActionType.UPLOAD, "Dataset upload completed."]
+            await DatasetBusiness.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.UPLOADING,
+                "Dataset upload completed."
             );
 
             await connection.commit();

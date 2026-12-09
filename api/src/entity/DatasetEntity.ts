@@ -63,6 +63,10 @@ export interface DatasetOwnerRow extends RowDataPacket {
     is_active: number;
 }
 
+export interface DatasetNameRow extends RowDataPacket {
+    filename: string;
+}
+
 export interface DatasetDetailRow extends RowDataPacket {
     id: number;
     dataset_uid: string;

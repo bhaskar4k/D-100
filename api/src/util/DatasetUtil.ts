@@ -1,0 +1,53 @@
+import path from "path";
+
+
+const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
+const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
+const DOWNLOAD_TEMP_PATH = process.env.DOWNLOAD_TEMP_PATH;
+
+if (!RAW_UPLOAD_PATH) {
+    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
+}
+if (!INGEST_UPLOAD_PATH) {
+    throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
+}
+if (!DOWNLOAD_TEMP_PATH) {
+    throw new Error("DOWNLOAD_TEMP_PATH is not configured in .env");
+}
+
+const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
+
+
+export function GetAllowedExtensions(): string[] {
+    return (process.env.UPLOAD_ALLOWED_EXTENSIONS || ".xlsx,.xls,.csv,.parquet")
+        .split(",")
+        .map((extension) => extension.trim().toLowerCase())
+        .filter(Boolean)
+        .map((extension) => (extension.startsWith(".") ? extension : `.${extension}`));
+}
+
+
+export function IsSupportedFile(FileName: string): boolean {
+    return GetAllowedExtensions().includes(path.extname(FileName).toLowerCase());
+}
+
+
+export function BuildRawFilePath(DatasetUid: string, Extension: string): string {
+    return path.join(path.resolve(RAW_UPLOAD_PATH!), DatasetUid, `${UploadedFileName}${Extension}`);
+}
+
+
+export function BuildIngestFilePath(DatasetUid: string): string {
+    return path.join(path.resolve(INGEST_UPLOAD_PATH!), DatasetUid, `${UploadedFileName}.parquet`);
+}
+
+
+export function BuildDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
+    return path.join(path.resolve(DOWNLOAD_TEMP_PATH!), String(UserId), String(DatasetUid), "IngestedDataset");
+}
+
+
+export function SanitizeDownloadBaseName(RawName: string): string {
+    const Cleaned = (RawName ?? "").trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
+    return Cleaned.length > 0 ? Cleaned : "dataset";
+}
