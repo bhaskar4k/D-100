@@ -5,7 +5,7 @@ import { v7 as uuidv7, validate as IsValidUuid } from "uuid";
 import { RedisCaching } from "../caching/RedisCaching";
 import { ConnectionPool } from "../data-access-layer/database";
 import { FileUploadStatus } from "../enum/FileUploadStatus";
-import { GetAllowedExtensions } from "../util/DatasetUtil";
+import { BuildRawFilePath, GetAllowedExtensions } from "../util/DatasetUtil";
 import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
 import { DatasetActionType } from "../enum/DatasetActionType";
@@ -30,10 +30,6 @@ function SessionKey(UploadId: string): string {
 
 function ChunksKey(UploadId: string): string {
     return `UPLOAD-${UploadId}-CHUNKS`;
-}
-
-function GetFilePath(UploadId: string, Extension: string): string {
-    return path.join(path.resolve(RAW_UPLOAD_PATH!), UploadId, `${UploadedFileName}${Extension}`);
 }
 
 async function GetSession(UploadId: string, UserId: string): Promise<UploadSession | null> {
@@ -111,7 +107,7 @@ export class UploadBusiness {
             connection.release();
         }
 
-        const filePath = GetFilePath(uploadId, extension);
+        const filePath = BuildRawFilePath(uploadId, RAW_UPLOAD_PATH!, UploadedFileName, extension);
         await fs.mkdir(path.dirname(filePath), { recursive: true });
 
         const handle = await fs.open(filePath, "w");
@@ -150,7 +146,7 @@ export class UploadBusiness {
             return `Invalid chunk size. Expected ${expectedLength} bytes.`;
         }
 
-        const handle = await fs.open(GetFilePath(UploadId, session.extension), "r+");
+        const handle = await fs.open(BuildRawFilePath(UploadId, RAW_UPLOAD_PATH!, UploadedFileName, session.extension), "r+");
         try {
             await handle.write(Data, 0, Data.length, offset);
         } finally {
@@ -183,7 +179,7 @@ export class UploadBusiness {
             return `Upload incomplete. Received ${received} of ${session.totalChunks} chunks.`;
         }
 
-        const stat = await fs.stat(GetFilePath(UploadId, session.extension));
+        const stat = await fs.stat(BuildRawFilePath(UploadId, RAW_UPLOAD_PATH!, UploadedFileName, session.extension));
 
         if (stat.size !== session.fileSize) {
             return "Uploaded file size does not match.";
