@@ -28,17 +28,12 @@ const PythonProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_
 const AutoDeletionDays = Number(process.env.AUTO_DELETION_TIME_IN_DAYS) || 30;
 const SecondsPerDay = 24 * 60 * 60;
 const TopNRowDatasetPreview = Math.max(1, Number(process.env.TOP_N_ROW_DATASET_PREVIEW) || 1000);
-const DOWNLOAD_TEMP_PATH = process.env.DOWNLOAD_TEMP_PATH;
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
 
 
 
 if (!INGEST_UPLOAD_PATH) {
     throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
-}
-
-if (!DOWNLOAD_TEMP_PATH) {
-    throw new Error("DOWNLOAD_TEMP_PATH is not configured in .env");
 }
 
 
@@ -500,7 +495,7 @@ export class DatasetBusiness {
         }
 
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
-        const destinationFolderPath = BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
         const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
 
         const response = await RunPython<{ files: string[]; format: "excel" | "csv" | "parquet" }>(
@@ -561,7 +556,7 @@ export class DatasetBusiness {
             return "Dataset is not processed yet.";
         }
 
-        const destinationFolderPath = BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
 
         let entries: string[];
@@ -615,7 +610,7 @@ export class DatasetBusiness {
 
     // Exposed so the controller can turn a DatasetDownloadPlan back into a concrete folder.
     static GetIngestedDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
-        return BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        return BuildDatasetDownloadFolderPath(UserId, DatasetUid);
     }
 
 

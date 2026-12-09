@@ -2,9 +2,13 @@ import path from "path";
 
 
 const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
+const DOWNLOAD_TEMP_PATH = process.env.DOWNLOAD_TEMP_PATH;
 
 if (!RAW_UPLOAD_PATH) {
     throw new Error("RAW_UPLOAD_PATH is not configured in .env");
+}
+if (!DOWNLOAD_TEMP_PATH) {
+    throw new Error("DOWNLOAD_TEMP_PATH is not configured in .env");
 }
 
 const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
@@ -34,7 +38,7 @@ export function BuildIngestFilePath(DatasetUid: string, INGEST_UPLOAD_PATH: stri
 }
 
 
-export function BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH: string, UserId: number, DatasetUid: string): string {
+export function BuildDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
     return path.join(path.resolve(DOWNLOAD_TEMP_PATH!), String(UserId), String(DatasetUid), "IngestedDataset");
 }
 
