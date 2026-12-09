@@ -10,6 +10,7 @@ import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
 import { DatasetActionType } from "../enum/DatasetActionType";
 import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
+import { DatasetBusiness } from "./DatasetBusiness";
 
 const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
 
@@ -95,11 +96,11 @@ export class UploadBusiness {
 
             const datasetId = insertResult.insertId;
 
-            await connection.execute(
-                `INSERT INTO T_DATASET_HISTORY
-                    (dataset_id, action_type, action_message)
-                 VALUES (?, ?, ?)`,
-                [datasetId, DatasetActionType.UPLOADING, "Dataset upload initiated."]
+            await DatasetBusiness.InsertIntoDatasetHistory(
+                connection,
+                datasetId,
+                DatasetActionType.UPLOADING,
+                "Dataset upload initiated."
             );
 
             await connection.commit();
@@ -222,11 +223,11 @@ export class UploadBusiness {
 
             const dataset = ownerRows[0];
 
-            await connection.execute(
-                `INSERT INTO T_DATASET_HISTORY
-                 (dataset_id, action_type, action_message)
-                 VALUES (?, ?, ?)`,
-                [dataset.id, DatasetActionType.UPLOADING, "Dataset upload completed."]
+            await DatasetBusiness.InsertIntoDatasetHistory(
+                connection,
+                dataset.id,
+                DatasetActionType.UPLOADING,
+                "Dataset upload completed."
             );
 
             await connection.commit();
