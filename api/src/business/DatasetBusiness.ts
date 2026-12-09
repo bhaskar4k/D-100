@@ -20,21 +20,12 @@ import { DatasetActionType } from "../enum/DatasetActionType";
 import { PoolConnection } from "mysql2/promise";
 
 
-const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
-const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
-
 
 const PythonProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_MS) || 30 * 60 * 1000;
 const AutoDeletionDays = Number(process.env.AUTO_DELETION_TIME_IN_DAYS) || 30;
 const SecondsPerDay = 24 * 60 * 60;
 const TopNRowDatasetPreview = Math.max(1, Number(process.env.TOP_N_ROW_DATASET_PREVIEW) || 1000);
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
-
-
-
-if (!INGEST_UPLOAD_PATH) {
-    throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
-}
 
 
 
@@ -381,7 +372,7 @@ export class DatasetBusiness {
             return "No columns are available for this dataset.";
         }
 
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         const response = await RunPython<Record<string, unknown>[]>(
             "PreviewDataset",
@@ -496,7 +487,7 @@ export class DatasetBusiness {
 
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
         const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         const response = await RunPython<{ files: string[]; format: "excel" | "csv" | "parquet" }>(
             "GenerateDownloadableIngestedDatasetFile",
@@ -741,7 +732,7 @@ export class DatasetBusiness {
             return null;
         }
 
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         // Pre-rewrite size — captured before the transaction opens so we can apply the size
         // delta to used_storage after Python rewrites the parquet. A rename usually nudges
@@ -856,7 +847,7 @@ export class DatasetBusiness {
         }
 
         const columnName = columnRows[0].column_name;
-        const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
+        const ingestPath = BuildIngestFilePath(DatasetUid);
 
         // Pre-rewrite size — captured before the transaction opens so we can apply the
         // (usually negative) delta to used_storage after Python shrinks the parquet.
