@@ -12,16 +12,10 @@ import { DatasetActionType } from "../enum/DatasetActionType";
 import { DatasetOwnerIdRow } from "../entity/DatasetHistoryEntity";
 import { DatasetBusiness } from "./DatasetBusiness";
 
-const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
-
-if (!RAW_UPLOAD_PATH) {
-    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
-}
 
 export const ChunkSize = (Number(process.env.UPLOAD_CHUNK_SIZE_MB) || 8) * 1024 * 1024;
 
 const UploadSessionTtlSeconds = Number(process.env.UPLOAD_SESSION_TTL_SECONDS) || 24 * 60 * 60;
-const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 
 
 function SessionKey(UploadId: string): string {
@@ -102,7 +96,7 @@ export class UploadBusiness {
             connection.release();
         }
 
-        const filePath = BuildRawFilePath(uploadId, RAW_UPLOAD_PATH!, UploadedFileName, extension);
+        const filePath = BuildRawFilePath(uploadId, extension);
         await fs.mkdir(path.dirname(filePath), { recursive: true });
 
         const handle = await fs.open(filePath, "w");
@@ -141,7 +135,7 @@ export class UploadBusiness {
             return `Invalid chunk size. Expected ${expectedLength} bytes.`;
         }
 
-        const handle = await fs.open(BuildRawFilePath(UploadId, RAW_UPLOAD_PATH!, UploadedFileName, session.extension), "r+");
+        const handle = await fs.open(BuildRawFilePath(UploadId, session.extension), "r+");
         try {
             await handle.write(Data, 0, Data.length, offset);
         } finally {
@@ -174,7 +168,7 @@ export class UploadBusiness {
             return `Upload incomplete. Received ${received} of ${session.totalChunks} chunks.`;
         }
 
-        const stat = await fs.stat(BuildRawFilePath(UploadId, RAW_UPLOAD_PATH!, UploadedFileName, session.extension));
+        const stat = await fs.stat(BuildRawFilePath(UploadId, session.extension));
 
         if (stat.size !== session.fileSize) {
             return "Uploaded file size does not match.";

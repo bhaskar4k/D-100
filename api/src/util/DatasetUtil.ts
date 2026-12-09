@@ -1,6 +1,15 @@
 import path from "path";
 
 
+const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
+
+if (!RAW_UPLOAD_PATH) {
+    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
+}
+
+const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
+
+
 export function GetAllowedExtensions(): string[] {
     return (process.env.UPLOAD_ALLOWED_EXTENSIONS || ".xlsx,.xls,.csv,.parquet")
         .split(",")
@@ -15,7 +24,7 @@ export function IsSupportedFile(FileName: string): boolean {
 }
 
 
-export function BuildRawFilePath(DatasetUid: string, RAW_UPLOAD_PATH: string, UploadedFileName: string, Extension: string): string {
+export function BuildRawFilePath(DatasetUid: string, Extension: string): string {
     return path.join(path.resolve(RAW_UPLOAD_PATH!), DatasetUid, `${UploadedFileName}${Extension}`);
 }
 

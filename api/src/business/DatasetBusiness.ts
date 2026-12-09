@@ -21,7 +21,6 @@ import { PoolConnection } from "mysql2/promise";
 
 
 const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
-const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
 const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 
 
@@ -33,9 +32,6 @@ const DOWNLOAD_TEMP_PATH = process.env.DOWNLOAD_TEMP_PATH;
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
 
 
-if (!RAW_UPLOAD_PATH) {
-    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
-}
 
 if (!INGEST_UPLOAD_PATH) {
     throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
@@ -450,7 +446,7 @@ export class DatasetBusiness {
             return "Dataset upload is not completed yet.";
         }
 
-        const filePath = BuildRawFilePath(DatasetUid, RAW_UPLOAD_PATH!, UploadedFileName, dataset.extension);
+        const filePath = BuildRawFilePath(DatasetUid, dataset.extension);
 
         if (!fs.existsSync(filePath)) {
             return "Raw dataset file is missing on disk.";

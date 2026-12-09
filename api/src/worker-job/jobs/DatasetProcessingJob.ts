@@ -10,17 +10,13 @@ import { SafeGetFileSize } from "../../util/FileUtil";
 import { QueueRegistry } from "../QueueRegistry";
 import { Semaphore } from "../../entity/Semaphore";
 
-const RAW_UPLOAD_PATH = process.env.RAW_UPLOAD_PATH;
+
 const INGEST_UPLOAD_PATH = process.env.INGEST_UPLOAD_PATH;
 const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 const ProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_MS) || 30 * 60 * 1000;
 const MaxParallelProcessing = Math.max(1, Number(process.env.DATASET_PROCESSING_MAX_PARALLEL) || 5);
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
 
-
-if (!RAW_UPLOAD_PATH) {
-    throw new Error("RAW_UPLOAD_PATH is not configured in .env");
-}
 
 if (!INGEST_UPLOAD_PATH) {
     throw new Error("INGEST_UPLOAD_PATH is not configured in .env");
@@ -187,7 +183,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
             [DatasetProcessingStatus.PROCESSING, DatasetId]
         );
 
-        const sourcePath = BuildRawFilePath(dataset.dataset_uid, RAW_UPLOAD_PATH!, UploadedFileName, dataset.extension);
+        const sourcePath = BuildRawFilePath(dataset.dataset_uid, dataset.extension);
         const targetPath = BuildIngestFilePath(dataset.dataset_uid, INGEST_UPLOAD_PATH!, UploadedFileName);
 
         const metadataResponse = await RunPython<FileMetadata>(
