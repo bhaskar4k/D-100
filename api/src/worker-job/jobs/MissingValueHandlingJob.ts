@@ -7,7 +7,7 @@ import { TrueFalse } from "../../enum/CommonEnum";
 import { DatasetColumnActionType } from "../../enum/DatasetActionType";
 import { RunPython } from "../../python-manager/PythonManager";
 import { Logger } from "../../log/Logger";
-import { BuildIngestFilePath } from "../../util/UploadUtil";
+import { BuildIngestFilePath } from "../../util/DatasetUtil";
 import { SafeGetFileSize } from "../../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../../util/StorageAccountingUtil";
 import { MissingValueHandlingQueuePayload } from "../../entity/DataCleaningEntity";

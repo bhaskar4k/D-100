@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { UploadBusiness } from "../business/UploadBusiness";
-import { GetAllowedExtensions } from "../util/UploadUtil";
+import { GetAllowedExtensions } from "../util/DatasetUtil";
 import { SuccessDto } from "../dto/SuccessDto";
 import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";

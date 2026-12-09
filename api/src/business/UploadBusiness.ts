@@ -5,7 +5,7 @@ import { v7 as uuidv7, validate as IsValidUuid } from "uuid";
 import { RedisCaching } from "../caching/RedisCaching";
 import { ConnectionPool } from "../data-access-layer/database";
 import { FileUploadStatus } from "../enum/FileUploadStatus";
-import { GetAllowedExtensions } from "../util/UploadUtil";
+import { GetAllowedExtensions } from "../util/DatasetUtil";
 import { Logger } from "../log/Logger";
 import { UploadInitiateResult, UploadSession } from "../entity/UploadEntity";
 import { DatasetActionType } from "../enum/DatasetActionType";

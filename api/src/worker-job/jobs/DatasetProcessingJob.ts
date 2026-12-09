@@ -5,7 +5,7 @@ import { DatasetProcessingStatus } from "../../enum/DatasetProcessingStatus";
 import { TrueFalse } from "../../enum/CommonEnum";
 import { RunPython } from "../../python-manager/PythonManager";
 import { Logger } from "../../log/Logger";
-import { BuildRawFilePath, BuildIngestFilePath } from "../../util/UploadUtil";
+import { BuildRawFilePath, BuildIngestFilePath } from "../../util/DatasetUtil";
 import { SafeGetFileSize } from "../../util/FileUtil";
 import { QueueRegistry } from "../QueueRegistry";
 import { Semaphore } from "../../entity/Semaphore";
