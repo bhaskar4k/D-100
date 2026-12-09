@@ -10,6 +10,11 @@ export function GetAllowedExtensions(): string[] {
 }
 
 
+export function IsSupportedFile(FileName: string): boolean {
+    return GetAllowedExtensions().includes(path.extname(FileName).toLowerCase());
+}
+
+
 export function BuildRawFilePath(DatasetUid: string, RAW_UPLOAD_PATH: string, UploadedFileName: string, Extension: string): string {
     return path.join(path.resolve(RAW_UPLOAD_PATH!), DatasetUid, `${UploadedFileName}${Extension}`);
 }

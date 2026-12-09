@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { UploadBusiness } from "../business/UploadBusiness";
-import { GetAllowedExtensions } from "../util/DatasetUtil";
+import { GetAllowedExtensions, IsSupportedFile } from "../util/DatasetUtil";
 import { SuccessDto } from "../dto/SuccessDto";
 import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
@@ -19,7 +19,7 @@ export class UploadController {
                 return;
             }
 
-            if (!UploadBusiness.IsSupportedFile(fileName)) {
+            if (!IsSupportedFile(fileName)) {
                 res.status(HttpStatusCode.OK).json(
                     new ErrorDto(false, `Unsupported file type. Allowed: ${GetAllowedExtensions().join(", ")}`, HttpStatusCode.BAD_REQUEST)
                 );

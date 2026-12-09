@@ -50,11 +50,6 @@ async function GetSession(UploadId: string, UserId: string): Promise<UploadSessi
 
 
 export class UploadBusiness {
-    static IsSupportedFile(FileName: string): boolean {
-        return GetAllowedExtensions().includes(path.extname(FileName).toLowerCase());
-    }
-
-
     static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult | null> {
         const extension = path.extname(FileName).toLowerCase();
         const uploadId = uuidv7();
