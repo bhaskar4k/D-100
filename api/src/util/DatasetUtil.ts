@@ -20,7 +20,7 @@ export function BuildIngestFilePath(DatasetUid: string, INGEST_UPLOAD_PATH: stri
 }
 
 
-export function BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH: string, UserId: number, DatasetUid: string): string {
+export function BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH: string, UserId: number, DatasetUid: string): string {
     return path.join(path.resolve(DOWNLOAD_TEMP_PATH!), String(UserId), String(DatasetUid), "IngestedDataset");
 }
 

@@ -12,7 +12,7 @@ import { Status, TrueFalse } from "../enum/CommonEnum";
 import { CommonBusiness } from "./CommonBusiness";
 import { DownloadedFileType } from "../enum/DownloadedFileType";
 import { RunPython } from "../python-manager/PythonManager";
-import { BuildDownloadFolderPath, BuildIngestFilePath, BuildRawFilePath, SanitizeDownloadBaseName } from "../util/DatasetUtil";
+import { BuildDatasetDownloadFolderPath, BuildIngestFilePath, BuildRawFilePath, SanitizeDownloadBaseName } from "../util/DatasetUtil";
 import { SafeGetFileSize } from "../util/FileUtil";
 import { ApplyIngestedSizeChange } from "../util/StorageAccountingUtil";
 import { Logger } from "../log/Logger";
@@ -476,7 +476,7 @@ export class DatasetBusiness {
         }
 
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
-        const destinationFolderPath = BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        const destinationFolderPath = BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
         const ingestPath = BuildIngestFilePath(DatasetUid, INGEST_UPLOAD_PATH!, UploadedFileName);
 
         const response = await RunPython<{ files: string[]; format: "excel" | "csv" | "parquet" }>(
@@ -537,7 +537,7 @@ export class DatasetBusiness {
             return "Dataset is not processed yet.";
         }
 
-        const destinationFolderPath = BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        const destinationFolderPath = BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
 
         let entries: string[];
@@ -591,7 +591,7 @@ export class DatasetBusiness {
 
     // Exposed so the controller can turn a DatasetDownloadPlan back into a concrete folder.
     static GetIngestedDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
-        return BuildDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
+        return BuildDatasetDownloadFolderPath(DOWNLOAD_TEMP_PATH!, UserId, DatasetUid);
     }
 
 
