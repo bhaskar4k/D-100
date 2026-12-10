@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS T_DATASET_VERSION (
 
     PRIMARY KEY (id),
     KEY idx_t_dataset_version_dataset_id (dataset_id),
+    CONSTRAINT fk_t_dataset_version_dataset_id
+        FOREIGN KEY (dataset_id) REFERENCES T_DATASET (id),
     CONSTRAINT fk_t_dataset_version_supersedes_id
         FOREIGN KEY (supersedes_id) REFERENCES T_DATASET_VERSION (id)
 );

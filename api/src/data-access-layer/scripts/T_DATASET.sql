@@ -4,8 +4,6 @@ CREATE TABLE IF NOT EXISTS T_DATASET (
     dataset_uid CHAR(36) NOT NULL,
     filename VARCHAR(255) NOT NULL,
     extension VARCHAR(20) NOT NULL,
-    filesize BIGINT NOT NULL,
-    row_count BIGINT NULL DEFAULT NULL,
 
     status INT NOT NULL DEFAULT 1,
     initiated_on DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
