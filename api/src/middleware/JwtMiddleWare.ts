@@ -26,8 +26,9 @@ const GuestUser: UserData = { auth: false, id: 0 };
 
 type ResolveResult = { user: UserData } | { error: string };
 
+
 /* Reads the session id from the Bearer header, loads its JWT from Redis and verifies it.
-   Returns the user, or an error message. */
+Returns the user, or an error message. */
 async function ResolveUser(req: Request): Promise<ResolveResult> {
     // Reads the session id (a UUID v7) from the Authorization header
     const header = req.headers.authorization;
@@ -59,6 +60,7 @@ async function ResolveUser(req: Request): Promise<ResolveResult> {
         }
     };
 }
+
 
 /* Logs the error and sends a 500 response. */
 function ServerError(res: Response, error: unknown): void {

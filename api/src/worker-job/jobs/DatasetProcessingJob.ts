@@ -102,7 +102,7 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 
 
 /* Saves the columns and row count, marks the dataset PROCESSED, adds the parquet size
-   to the user's used storage and adds a history row, all in one transaction. */
+to the user's used storage and adds a history row, all in one transaction. */
 async function PersistMetadata(
     DatasetId: number,
     UserId: number,
@@ -188,7 +188,7 @@ async function PersistMetadata(
 
 
 /* Processes one dataset: reads its metadata, converts it to parquet and saves the results.
-   On any error the dataset is marked FAILED. */
+On any error the dataset is marked FAILED. */
 async function ProcessDataset(DatasetId: number): Promise<void> {
     try {
         const pool = await ConnectionPool;
@@ -255,7 +255,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
 
 
 /* Called on every worker tick. Takes messages from the queue while slots are free
-   and processes each dataset in the background. */
+and processes each dataset in the background. */
 export async function DatasetProcessingTick(): Promise<void> {
     const channel = GetRabbitMqChannel();
     await channel.assertQueue(DatasetProcessingQueue, { durable: true });

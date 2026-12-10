@@ -48,7 +48,7 @@ async function GetSession(UploadId: string, UserId: string): Promise<UploadSessi
 
 export class UploadBusiness {
     /* Starts a chunked upload: creates the dataset row, charges the user's quota,
-       creates an empty file of the full size and stores the upload session in Redis. */
+    creates an empty file of the full size and stores the upload session in Redis. */
     static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult | null> {
         const extension = path.extname(FileName).toLowerCase();
         const uploadId = uuidv7();
@@ -120,7 +120,7 @@ export class UploadBusiness {
 
 
     /* Writes one chunk into the file at its offset and records it as received.
-       Returns an error message, or null when the chunk was written. */
+    Returns an error message, or null when the chunk was written. */
     static async DoUploadChunk(UserId: string, UploadId: string, Index: number, Data: Buffer): Promise<string | null> {
         const session = await GetSession(UploadId, UserId);
 
@@ -161,7 +161,7 @@ export class UploadBusiness {
 
 
     /* Finishes an upload once every chunk has arrived and the file size matches.
-       Returns an error message, or null when the upload is complete. */
+    Returns an error message, or null when the upload is complete. */
     static async DoComplete(UserId: string, UploadId: string): Promise<string | null> {
         const session = await GetSession(UploadId, UserId);
 

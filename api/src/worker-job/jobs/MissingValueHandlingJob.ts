@@ -78,7 +78,7 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 
 
 /* Saves the column's new metadata, a column history row, the PROCESSED status
-   and the file size change, all in one transaction. */
+and the file size change, all in one transaction. */
 async function CommitSuccess(
     DatasetId: number,
     UserId: number,
@@ -209,7 +209,7 @@ async function DeleteBackup(BackupPath: string): Promise<void> {
 
 
 /* Runs one missing-value handling job: Python fills the column's missing values in the parquet,
-   then the database is updated. If saving fails, the file is restored from its backup. */
+then the database is updated. If saving fails, the file is restored from its backup. */
 async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload): Promise<void> {
     const FilePath = BuildIngestFilePath(Payload.datasetUid);
 
@@ -296,7 +296,7 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
 
 
 /* Called on every worker tick. Takes messages from the queue while slots are free
-   and runs each job in the background. Returns once the queue is empty. */
+and runs each job in the background. Returns once the queue is empty. */
 export async function MissingValueHandlingTick(): Promise<void> {
     const channel = GetRabbitMqChannel();
     await channel.assertQueue(MissingValueHandlingQueue, { durable: true });

@@ -3,7 +3,7 @@ import { ColumnStateEntity, NormalizedColumnStateEntity } from "../../entity/aud
 
 
 /* Returns a copy of the column state with the datatype id changed to its name (e.g. 1 -> "Integer").
-   Returns null if the state is missing or not an object. */
+Returns null if the state is missing or not an object. */
 export function NormalizeColumnState(
     state: ColumnStateEntity | null
 ): NormalizedColumnStateEntity | null {

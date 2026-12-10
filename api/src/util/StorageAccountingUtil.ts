@@ -4,8 +4,8 @@ import { Logger } from "../log/Logger";
 
 
 /* After a parquet file is rewritten, saves its new size in T_DATASET.filesize and adds
-   the size change to the user's used_storage. Runs on the caller's transaction.
-   Skips everything if SizeAfter is null, and skips the quota update if SizeBefore is null. */
+the size change to the user's used_storage. Runs on the caller's transaction.
+Skips everything if SizeAfter is null, and skips the quota update if SizeBefore is null. */
 export async function ApplyIngestedSizeChange(
     connection: PoolConnection,
     options: {

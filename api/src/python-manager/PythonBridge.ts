@@ -16,7 +16,7 @@ export class PythonError extends Error {
 
 
 /* Starts the Python package with the given arguments and input, and returns its stdout.
-   Rejects if Python can't start, times out or prints nothing. */
+Rejects if Python can't start, times out or prints nothing. */
 function Run(Args: string[], Input: string, TimeoutMs: number = DefaultPythonTimeoutMs): Promise<string> {
     return new Promise((resolve, reject) => {
         const child = spawn(PythonExecutable, ["-m", PythonPackage, ...Args], {
@@ -81,7 +81,7 @@ function Parse<T>(Output: string): PythonResponse<T> {
 
 
 /* Calls a Python function with keyword arguments and returns its response (check `success`).
-   Throws PythonError only if Python can't run. TimeoutMs overrides the default timeout. */
+Throws PythonError only if Python can't run. TimeoutMs overrides the default timeout. */
 export async function CallPython<T = unknown>(FunctionName: string, Kwargs: Record<string, unknown> = {}, TimeoutMs?: number): Promise<PythonResponse<T>> {
     return Parse<T>(await Run(["call", FunctionName], JSON.stringify(Kwargs), TimeoutMs));
 }

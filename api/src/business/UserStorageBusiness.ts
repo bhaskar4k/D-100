@@ -4,7 +4,7 @@ import { UserStorageRow, UserStorageDetailsResponse } from "../entity/UserStorag
 
 export class UserStorageBusiness {
     /* Returns the user's allowed, used and available storage in bytes, plus their plan.
-       Plan is null when the quota doesn't match any plan. Sizes are strings to keep BIGINT precision. */
+    Plan is null when the quota doesn't match any plan. Sizes are strings to keep BIGINT precision. */
     static async DoGetUserStorageDetails(UserId: number): Promise<UserStorageDetailsResponse | null> {
         const pool = await ConnectionPool;
 

@@ -11,7 +11,7 @@ import { GetMenuCacheKey } from "../util/CacheKeyUtil";
 
 export class CommonBusiness {
     /* Returns the menu tree for a logged-in or a guest user.
-       Each menu is cached in Redis with no expiry; a reseed should clear the cache. */
+    Each menu is cached in Redis with no expiry; a reseed should clear the cache. */
     static async DoGetMenu(User: UserData): Promise<MenuItem[]> {
         const isAuthenticated = User.auth === true;
         const cacheKey = GetMenuCacheKey(isAuthenticated);
@@ -82,7 +82,7 @@ export class CommonBusiness {
 
 
     /* Checks that the dataset exists, belongs to the user and has the expected active state.
-       Returns the dataset id, or an error message for the caller to send back. */
+    Returns the dataset id, or an error message for the caller to send back. */
     static async ResolveDatasetOwnership(DatasetUid: string, UserId: number, IsActive: Status): Promise<number | string> {
         if (!DatasetUid || !IsValidUuid(DatasetUid)) {
             return "A valid dataset identifier is required.";

@@ -31,7 +31,7 @@ const ALLOWED_DATATYPES_BY_STRATEGY: Record<MissingValueReplacementStrategy, Dat
 
 export class DataCleaningBusiness {
     /* Returns the active missing-value replacement strategies,
-       each with the column data types it can be applied to. */
+    each with the column data types it can be applied to. */
     static async DoGetMissingValueReplacementStrategies(): Promise<MissingValueReplacementStrategyItem[]> {
         const pool = await ConnectionPool;
 
@@ -60,7 +60,7 @@ export class DataCleaningBusiness {
     }
 
     /* Validates a missing-value handling request and queues it for the worker.
-       Marks the dataset IN_QUEUE. Returns an error message, or null on success. */
+    Marks the dataset IN_QUEUE. Returns an error message, or null on success. */
     static async DoHandleMissingValue(UserId: number, Request: HandleMissingValueRequest): Promise<string | null> {
         const datasetUid = (Request?.datasetUid ?? "").trim();
         const columnId = Number(Request?.columnId);

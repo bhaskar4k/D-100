@@ -58,7 +58,7 @@ export class AuthenticationBusiness {
 
 
     /* Creates a new user and gives them the BRONZE storage plan.
-       Both inserts run in one transaction. Returns false if the user insert fails. */
+    Both inserts run in one transaction. Returns false if the user insert fails. */
     static async DoRegister(name: string, email: string, phone: string, password: string): Promise<boolean> {
         const pool = await ConnectionPool;
         const connection = await pool.getConnection();
@@ -121,7 +121,7 @@ export class AuthenticationBusiness {
 
 
     /* Validates email and password, then creates a session in Redis.
-       Returns the login status and, on success, the session id. */
+    Returns the login status and, on success, the session id. */
     static async DoLogin(email: string, password: string): Promise<LoginResult> {
         try {
             const pool = await ConnectionPool;

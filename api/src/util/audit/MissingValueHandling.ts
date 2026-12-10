@@ -58,7 +58,7 @@ export function ExtractReplacementStrategyEnumFromExtraData(extraData: unknown):
 
 
 /* Returns a copy of extra_data without replacement_strategy,
-   since the response already has it as replacement_strategy_name. */
+since the response already has it as replacement_strategy_name. */
 export function StripReplacementStrategyFromExtraData(extraData: unknown): unknown {
     if (!extraData || typeof extraData !== "object" || Array.isArray(extraData)) {
         return extraData;

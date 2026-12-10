@@ -62,7 +62,7 @@ export class UserProfileBusiness {
 
 
     /* Changes the user's password after checking the current one.
-       Returns an error message, or null on success. */
+    Returns an error message, or null on success. */
     static async DoChangePassword(
         UserId: number,
         CurrentPassword: string,

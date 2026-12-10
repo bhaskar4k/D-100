@@ -4,7 +4,7 @@ import { DatasetProcessingTick } from "./jobs/DatasetProcessingJob";
 import { MissingValueHandlingTick } from "./jobs/MissingValueHandlingJob";
 
 /* Registers every background job. Called once from job.server.ts before StartAll.
-   Register takes (name, intervalMs, task, runImmediately?). */
+Register takes (name, intervalMs, task, runImmediately?). */
 export function RegisterWorkerJobs(): void {
     console.log("=====================================================");
     console.log(" Started :: Registering Worker Jobs\n");

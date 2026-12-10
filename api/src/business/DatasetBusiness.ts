@@ -30,7 +30,7 @@ const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAM
 
 
 /* Builds the WHERE clause for a user's dataset list.
-   Always filters by owner and active state; Search also matches name, extension and status. */
+Always filters by owner and active state; Search also matches name, extension and status. */
 function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFalse.True): { where: string; params: any[] } {
     const clauses: string[] = ["created_by = ?", "is_active = ?"];
     const params: any[] = [UserId, IsActive];
@@ -65,7 +65,7 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
 
 export class DatasetBusiness {
     /* Adds a T_DATASET_HISTORY row on the caller's connection,
-       so it commits or rolls back with the caller's transaction. */
+    so it commits or rolls back with the caller's transaction. */
     static async InsertIntoDatasetHistory(connection: PoolConnection, DatasetId: number, ActionType: DatasetActionType, ActionMessage: string): Promise<void> {
         await connection.execute(
             `INSERT INTO T_DATASET_HISTORY (dataset_id, action_type, action_message)
@@ -87,7 +87,7 @@ export class DatasetBusiness {
 
 
     /* Shared by GetDatasets and GetDeletedDatasets. Returns one page of datasets
-       with the given active state, plus the total count. */
+    with the given active state, plus the total count. */
     private static async GetDatasetsByActive(UserId: number, Page: number, PageSize: number, Search: string, IsActive: TrueFalse): Promise<DatasetPage> {
         try {
             const pool = await ConnectionPool;
@@ -140,7 +140,7 @@ export class DatasetBusiness {
 
 
     /* Returns all of the user's active datasets without paging.
-       Used by the dataset dropdown. */
+    Used by the dataset dropdown. */
     static async GetAllActiveDatasets(UserId: number): Promise<DatasetPage> {
         try {
             const pool = await ConnectionPool;
@@ -186,7 +186,7 @@ export class DatasetBusiness {
 
 
     /* Queues an uploaded dataset for processing: marks it IN_QUEUE, adds a history row
-       and sends its id to RabbitMQ. Returns an error message, or null on success. */
+    and sends its id to RabbitMQ. Returns an error message, or null on success. */
     static async Process(UserId: number, DatasetUid: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -329,7 +329,7 @@ export class DatasetBusiness {
 
 
     /* Returns the first N rows of the processed dataset with its column info.
-       Python reads only those rows, so large files are fine. Returns an error message on failure. */
+    Python reads only those rows, so large files are fine. Returns an error message on failure. */
     static async Preview(UserId: number, DatasetUid: string): Promise<DatasetPreviewResult | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -400,7 +400,7 @@ export class DatasetBusiness {
 
 
     /* Returns the path and download name of the original uploaded file.
-       Works for unprocessed datasets too. Returns an error message on failure. */
+    Works for unprocessed datasets too. Returns an error message on failure. */
     static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -442,7 +442,7 @@ export class DatasetBusiness {
 
 
     /* Generates the download file(s) of a processed dataset (Excel, CSV or Parquet) in a temp folder.
-       The UI then calls DownloadIngestedDataset to fetch them. Returns an error message on failure. */
+    The UI then calls DownloadIngestedDataset to fetch them. Returns an error message on failure. */
     static async PrepareDownloadIngestedDataset(UserId: number, DatasetUid: string, DownloadedFileTypeValue: number): Promise<DatasetDownloadPlan | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -509,7 +509,7 @@ export class DatasetBusiness {
 
 
     /* Finds the files PrepareDownloadIngestedDataset generated and returns what to send:
-       one CSV/Parquet file, or the Excel files to zip. Returns an error message on failure. */
+    one CSV/Parquet file, or the Excel files to zip. Returns an error message on failure. */
     static async ResolveDownloadIngestedDataset(UserId: number, DatasetUid: string): Promise<DatasetDownloadPlan | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -592,7 +592,7 @@ export class DatasetBusiness {
 
 
     /* Renames a dataset and adds a history row in one transaction.
-       Returns an error message, or null on success. */
+    Returns an error message, or null on success. */
     static async UpdateName(UserId: number, DatasetUid: string, NewName: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -659,7 +659,7 @@ export class DatasetBusiness {
 
 
     /* Renames a column in the database and in the processed parquet file (the raw file is unchanged).
-       The database changes roll back if the file rename fails. Returns an error message, or null on success. */
+    The database changes roll back if the file rename fails. Returns an error message, or null on success. */
     static async UpdateColumnName(UserId: number, DatasetUid: string, ColumnId: number, NewName: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -783,7 +783,7 @@ export class DatasetBusiness {
 
 
     /* Deletes a column from the database and from the processed parquet file (the raw file is unchanged).
-       The database changes roll back if the file update fails. Returns an error message, or null on success. */
+    The database changes roll back if the file update fails. Returns an error message, or null on success. */
     static async DeleteColumn(UserId: number, DatasetUid: string, ColumnId: number): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -883,7 +883,7 @@ export class DatasetBusiness {
 
 
     /* Moves a dataset to the recycle bin (is_active = 0) and schedules its permanent deletion.
-       Not allowed while it's queued or processing. Returns an error message, or null on success. */
+    Not allowed while it's queued or processing. Returns an error message, or null on success. */
     static async Delete(UserId: number, DatasetUid: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -949,7 +949,7 @@ export class DatasetBusiness {
 
 
     /* Restores a dataset from the recycle bin and cancels its scheduled deletion.
-       Returns an error message, or null on success. */
+    Returns an error message, or null on success. */
     static async Restore(UserId: number, DatasetUid: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Inactive);
         if (typeof datasetIdOrError === "string") {

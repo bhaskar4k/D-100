@@ -18,7 +18,7 @@ import { Status } from "../enum/CommonEnum";
 
 export class DatasetHistoryBusiness {
     /* Returns the missing-value handling history of a dataset the user owns.
-       Adds the strategy's display name and converts datatype ids to names. */
+    Adds the strategy's display name and converts datatype ids to names. */
     static async DoGetMissingValueHandlingColumnHistory(
         UserId: number,
         DatasetUid: string
