@@ -31,14 +31,14 @@ const MaxParallelProcessing = Math.max(1, Number(process.env.MISSING_VALUE_HANDL
 const MissingValueHandlingQueue = process.env.RABBITMQ_MISSING_VALUE_HANDLING_QUEUE_NAME || "MISSING_VALUE_HANDLING";
 
 
-// Caps how many missing-value handling jobs process concurrently across ticks.
+// Limits how many jobs run at the same time
 const ProcessingSemaphore = new Semaphore(MaxParallelProcessing);
 
 
-// Live counter of how many HandleMissingValue calls are in-flight. Exposed to QueueRegistry so
-// the Processing dashboard can show "N of M processing" for this queue.
+// Number of jobs running right now
 let ActiveJobCount = 0;
 
+// Shows this queue on the Processing page
 QueueRegistry.Register({
     DisplayName: "Missing Value Handling",
     QueueName: MissingValueHandlingQueue,
@@ -47,6 +47,7 @@ QueueRegistry.Register({
 });
 
 
+/* Marks the dataset as PROCESSING. */
 async function MarkStarted(DatasetId: number): Promise<void> {
     const pool = await ConnectionPool;
 
@@ -60,6 +61,7 @@ async function MarkStarted(DatasetId: number): Promise<void> {
 }
 
 
+/* Marks the dataset as FAILED. */
 async function MarkFailed(DatasetId: number): Promise<void> {
     const pool = await ConnectionPool;
 
@@ -75,10 +77,8 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 }
 
 
-// Writes the column's fresh metadata, the dataset's final status, a T_DATASET_COLUMN_HISTORY row
-// capturing the before/after column state, and (via ApplyIngestedSizeChange) the new
-// T_DATASET.filesize plus the owner's used_storage delta — all in one DB transaction, so a
-// partial failure never leaves one of these updated while the others are not.
+/* Saves the column's new metadata, a column history row, the PROCESSED status
+and the file size change, all in one transaction. */
 async function CommitSuccess(
     DatasetId: number,
     UserId: number,
@@ -95,9 +95,7 @@ async function CommitSuccess(
     try {
         await connection.beginTransaction();
 
-        // Pull the column's current row inside the transaction with FOR UPDATE so a concurrent
-        // writer cannot slip in between our read and our update. This is both the previous
-        // state we record in history and the existence check for the row.
+        // Locks and reads the column's current state (FOR UPDATE blocks other writers)
         const [prevRows]: any = await connection.query(
             `SELECT type, nullable, unique_count, null_value_count
              FROM T_COLUMN
@@ -108,13 +106,13 @@ async function CommitSuccess(
         );
 
         if (!prevRows || prevRows.length === 0) {
-            // Something deleted the column while we were working. Treat it as a hard failure
-            // so the caller rolls the file change back.
+            // Column was deleted meanwhile: fails so the caller restores the file
             throw new Error(`Column ${ColumnId} not found for dataset ${DatasetId}; aborting commit.`);
         }
 
         const previousState = BuildColumnStateFromRow(prevRows[0]);
 
+        // Saves the column's new metadata
         await connection.execute(
             `UPDATE T_COLUMN
              SET type = ?,
@@ -140,9 +138,7 @@ async function CommitSuccess(
             Metadata.nullValueCount
         );
 
-        // Action-specific context — strategy and the constant value (if any) live here rather
-        // than inside the column-state snapshot so previousState / currentState stay purely a
-        // description of the column itself.
+        // Adds the column history row with the before and after state
         const extraData = BuildMissingValueHandlingExtraData(StrategyEnum, ConstantValue);
 
         await connection.execute(
@@ -159,6 +155,7 @@ async function CommitSuccess(
             ]
         );
 
+        // Marks the dataset PROCESSED
         await connection.execute(
             `UPDATE T_DATASET
              SET is_processed = ?,
@@ -169,8 +166,7 @@ async function CommitSuccess(
             [TrueFalse.True, DatasetProcessingStatus.PROCESSED, DatasetId]
         );
 
-        // Push the new on-disk size to T_DATASET.filesize and the signed delta to the
-        // owner's used_storage, inside this same transaction.
+        // Updates the dataset size and the user's used storage
         await ApplyIngestedSizeChange(connection, {
             DatasetId,
             UserId,
@@ -189,6 +185,7 @@ async function CommitSuccess(
 }
 
 
+/* Puts the backup file back in place of the changed file. Failures are only logged. */
 async function RestoreFromBackup(FilePath: string, BackupPath: string): Promise<void> {
     try {
         await fs.rename(BackupPath, FilePath);
@@ -201,25 +198,25 @@ async function RestoreFromBackup(FilePath: string, BackupPath: string): Promise<
 }
 
 
+/* Deletes the backup file. A leftover backup is harmless, so failures are only logged. */
 async function DeleteBackup(BackupPath: string): Promise<void> {
     try {
         await fs.unlink(BackupPath);
     } catch (error) {
-        // Best-effort cleanup: a leftover .bak is not a correctness problem, just noise on disk.
         await Logger.Error(`Failed to delete missing-value backup at '${BackupPath}'.`, error);
     }
 }
 
 
+/* Runs one missing-value handling job: Python fills the column's missing values in the parquet,
+then the database is updated. If saving fails, the file is restored from its backup. */
 async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload): Promise<void> {
     const FilePath = BuildIngestFilePath(Payload.datasetUid);
 
     let backupPath: string | null = null;
 
     try {
-        // Needed by ApplyIngestedSizeChange so the quota delta lands on the right user.
-        // Pulling it up-front also means a dataset whose owner row has vanished fails fast,
-        // before Python runs.
+        // Reads the dataset owner, needed for the storage quota update
         const pool = await ConnectionPool;
         const [ownerRows] = await pool.query<DatasetOwnerLookupRow[]>(
             `SELECT created_by FROM T_DATASET WHERE id = ? LIMIT 1`,
@@ -232,10 +229,10 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
 
         await MarkStarted(Payload.datasetId);
 
-        // Pre-rewrite size so CommitSuccess can apply the delta against T_USER_STORAGE. The
-        // post-rewrite size is captured below, after Python has swapped the file in.
+        // File size before the change, for the storage quota update
         const sizeBefore = await SafeGetFileSize(FilePath, `Dataset ${Payload.datasetUid} ingested parquet (before missing value handling)`);
 
+        // Fills the missing values in the parquet file through Python
         const response = await RunPython<HandleMissingValuePythonResponse>(
             "HandleMissingValue",
             {
@@ -248,7 +245,7 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
         );
 
         if (!response.success || !response.data) {
-            // Python already rolled its own temp/backup state back, so FilePath is unchanged.
+            // Python leaves the file unchanged when it fails
             throw new Error(`Python returned error (HandleMissingValue): ${response.message}`);
         }
 
@@ -256,6 +253,7 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
 
         const sizeAfter = await SafeGetFileSize(FilePath, `Dataset ${Payload.datasetUid} ingested parquet (after missing value handling)`);
 
+        // Saves the results to the database
         try {
             await CommitSuccess(
                 Payload.datasetId,
@@ -268,15 +266,13 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
                 response.data.columnMetadata
             );
         } catch (dbError) {
-            // The parquet is already swapped on disk but the DB commit failed. Rename the
-            // backup back over the live file so the dataset's on-disk state matches the DB
-            // row that is about to be flipped to FAILED.
+            // Saving failed: restores the old file so it matches the database
             await RestoreFromBackup(FilePath, backupPath);
             backupPath = null;
             throw dbError;
         }
 
-        // DB and file are both committed. The backup is no longer needed.
+        // Everything is saved, so the backup is no longer needed
         await DeleteBackup(backupPath);
         backupPath = null;
 
@@ -285,8 +281,7 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
         );
     } catch (error) {
         if (backupPath) {
-            // Belt and braces: if we somehow left the catch above with a backup still on disk,
-            // restore it here before marking FAILED.
+            // Restores the backup if it's still there
             await RestoreFromBackup(FilePath, backupPath);
         }
 
@@ -300,11 +295,8 @@ async function HandleMissingValueJob(Payload: MissingValueHandlingQueuePayload):
 }
 
 
-// Called by the worker-job scheduler. Pulls messages from the RabbitMQ queue and launches each
-// one as a background task, capped at MaxParallelProcessing by the module-level semaphore. The
-// outer WorkerJob guards against overlapping ticks, so the next tick cannot start until this
-// one returns -- which happens as soon as the queue is drained, leaving the launched jobs to
-// finish on their own.
+/* Called on every worker tick. Takes messages from the queue while slots are free
+and runs each job in the background. Returns once the queue is empty. */
 export async function MissingValueHandlingTick(): Promise<void> {
     const channel = GetRabbitMqChannel();
     await channel.assertQueue(MissingValueHandlingQueue, { durable: true });
@@ -314,6 +306,7 @@ export async function MissingValueHandlingTick(): Promise<void> {
 
         const message = await channel.get(MissingValueHandlingQueue, { noAck: false });
 
+        // Stops when the queue is empty
         if (message === false) {
             ProcessingSemaphore.Release();
             break;
@@ -321,6 +314,7 @@ export async function MissingValueHandlingTick(): Promise<void> {
 
         ActiveJobCount += 1;
 
+        // Runs the job without blocking the loop
         void (async () => {
             try {
                 const payload = JSON.parse(message.content.toString()) as Partial<MissingValueHandlingQueuePayload>;
@@ -339,9 +333,7 @@ export async function MissingValueHandlingTick(): Promise<void> {
                 channel.ack(message);
             } catch (error) {
                 await Logger.Error("MissingValueHandling: tick error.", error);
-                // Discard rather than requeue so a poisoned message cannot loop forever; the
-                // dataset row is already flipped to FAILED in HandleMissingValueJob's inner
-                // catch.
+                // Drops the message instead of requeueing, so a bad message can't loop forever
                 channel.nack(message, false, false);
             } finally {
                 ActiveJobCount -= 1;

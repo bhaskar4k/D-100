@@ -29,9 +29,8 @@ const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAM
 
 
 
-// Builds the WHERE clause for the owning user, plus an optional search over file name (with or
-// without extension), extension and status label. Owner and is_active filters are always
-// present so one user never sees another user's datasets or soft-deleted rows.
+/* Builds the WHERE clause for a user's dataset list.
+Always filters by owner and active state; Search also matches name, extension and status. */
 function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFalse.True): { where: string; params: any[] } {
     const clauses: string[] = ["created_by = ?", "is_active = ?"];
     const params: any[] = [UserId, IsActive];
@@ -40,12 +39,14 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
         return { where: `WHERE ${clauses.join(" AND ")}`, params };
     }
 
+    // Escapes LIKE wildcards in the search term
     const term = Search.toLowerCase();
     const like = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
 
     const searchClauses = ["filename LIKE ?", "extension LIKE ?", "CONCAT(filename, extension) LIKE ?"];
     const searchParams: any[] = [like, like, like];
 
+    // Matches status labels that contain the search term
     const matchedStatuses = Object.entries(StatusLabels)
         .filter(([label]) => label.includes(term))
         .map(([, status]) => status);
@@ -63,7 +64,8 @@ function BuildWhere(UserId: number, Search: string, IsActive: TrueFalse = TrueFa
 
 
 export class DatasetBusiness {
-    // Writes one T_DATASET_HISTORY row on the caller's connection, so it commits or rolls back
+    /* Adds a T_DATASET_HISTORY row on the caller's connection,
+    so it commits or rolls back with the caller's transaction. */
     static async InsertIntoDatasetHistory(connection: PoolConnection, DatasetId: number, ActionType: DatasetActionType, ActionMessage: string): Promise<void> {
         await connection.execute(
             `INSERT INTO T_DATASET_HISTORY (dataset_id, action_type, action_message)
@@ -72,35 +74,32 @@ export class DatasetBusiness {
         );
     }
 
-    // Get all datasets for a user. Returns a page of datasets, along with the total number of
-    // datasets and the total number of pages. Returns an error message when the user doesn't exist,
-    // doesn't belong to the caller, or the page number is out of range; null when the page is empty.
+    /* Returns one page of the user's active datasets. */
     static async GetDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
         return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.True);
     }
 
 
-    // Same shape as GetDatasets but returns only soft-deleted (is_active = 0) rows, used by the
-    // "Deleted datasets" view and the restore workflow.
+    /* Returns one page of the user's deleted (recycle bin) datasets. */
     static async GetDeletedDatasets(UserId: number, Page: number, PageSize: number, Search: string = ""): Promise<DatasetPage> {
         return DatasetBusiness.GetDatasetsByActive(UserId, Page, PageSize, Search, TrueFalse.False);
     }
 
 
-    // Internal helper for GetDatasets and GetDeletedDatasets. Returns a page of datasets, along
-    // with the total number of datasets and the total number of pages. Returns an error message
-    // when the user doesn't exist, doesn't belong to the caller, or the page number is out of range;
-    // null when the page is empty.
+    /* Shared by GetDatasets and GetDeletedDatasets. Returns one page of datasets
+    with the given active state, plus the total count. */
     private static async GetDatasetsByActive(UserId: number, Page: number, PageSize: number, Search: string, IsActive: TrueFalse): Promise<DatasetPage> {
         try {
             const pool = await ConnectionPool;
             const { where, params } = BuildWhere(UserId, Search, IsActive);
 
+            // Counts all matching datasets for paging
             const [countRows] = await pool.query<DatasetCountRow[]>(
                 `SELECT COUNT(*) AS total FROM T_DATASET ${where}`,
                 params
             );
 
+            // Reads one page, with the auto-deletion time for deleted datasets
             const [rows] = await pool.query<DatasetRow[]>(
                 `SELECT T_DATASET.dataset_uid, T_DATASET.filename, T_DATASET.extension,
                         T_DATASET.filesize, T_DATASET.status, T_DATASET.created_on,
@@ -140,10 +139,8 @@ export class DatasetBusiness {
     }
 
 
-    // Returns every active dataset the user owns, in the same shape as GetDatasets but with
-    // no pagination and `autoDeletionTime` forced to null (the deletion schedule only matters
-    // for soft-deleted rows, which this endpoint never returns). Used by the dataset-selection
-    // dropdown which wants the whole list in one shot.
+    /* Returns all of the user's active datasets without paging.
+    Used by the dataset dropdown. */
     static async GetAllActiveDatasets(UserId: number): Promise<DatasetPage> {
         try {
             const pool = await ConnectionPool;
@@ -188,9 +185,8 @@ export class DatasetBusiness {
     }
 
 
-    // Enqueues a completed dataset for background processing. Returns an error message when the
-    // dataset doesn't exist, doesn't belong to the caller, or isn't eligible for processing; null
-    // once it has been marked IN_QUEUE and its primary key published to RabbitMQ.
+    /* Queues an uploaded dataset for processing: marks it IN_QUEUE, adds a history row
+    and sends its id to RabbitMQ. Returns an error message, or null on success. */
     static async Process(UserId: number, DatasetUid: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -199,6 +195,7 @@ export class DatasetBusiness {
 
         const pool = await ConnectionPool;
 
+        // Checks the upload is complete and the dataset isn't queued or processed
         const [rows] = await pool.query<DatasetOwnerRow[]>(
             `SELECT id, created_by, status, processing_status
              FROM T_DATASET
@@ -222,6 +219,7 @@ export class DatasetBusiness {
             return "Dataset is already processed.";
         }
 
+        // Marks the dataset IN_QUEUE and adds a history row in one transaction
         const connection = await pool.getConnection();
         try {
             await connection.beginTransaction();
@@ -249,7 +247,7 @@ export class DatasetBusiness {
             connection.release();
         }
 
-        // Enqueue the primary key (not the uid) so consumers can read/update the row directly.
+        // Sends the dataset id to the processing queue
         const channel = GetRabbitMqChannel();
         await channel.assertQueue(DatasetProcessingQueue, { durable: true });
         channel.sendToQueue(
@@ -262,8 +260,7 @@ export class DatasetBusiness {
     }
 
 
-    // Returns the full dataset record and its columns. Returns an error message when the dataset
-    // doesn't exist, is soft-deleted, or doesn't belong to the caller.
+    /* Returns the dataset's details and its columns, or an error message. */
     static async GetDetails(UserId: number, DatasetUid: string): Promise<DatasetDetailResult | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -315,8 +312,7 @@ export class DatasetBusiness {
             createdBy: Number(row.created_by)
         };
 
-        // Every column in this dataset was ingested in the same processing run, so each column's
-        // created_on is the dataset's processing_completed_on.
+        // Columns are created when processing completes, so that time is their created_on
         const columns: DatasetColumnItem[] = columnRows.map((Column) => ({
             id: Number(Column.id),
             columnName: Column.column_name,
@@ -332,11 +328,8 @@ export class DatasetBusiness {
     }
 
 
-    // Reads the first TOP_N_ROW_DATASET_PREVIEW rows out of the dataset's INGEST parquet and
-    // pairs them with the dataset's column metadata from T_COLUMN. The slice happens on the
-    // Python side (LazyFrame.head before collect), so the file size does not matter for memory.
-    // Returns an error message when the dataset doesn't exist, doesn't belong to the caller,
-    // is deleted, is not yet processed, or when the file read fails.
+    /* Returns the first N rows of the processed dataset with its column info.
+    Python reads only those rows, so large files are fine. Returns an error message on failure. */
     static async Preview(UserId: number, DatasetUid: string): Promise<DatasetPreviewResult | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -372,6 +365,7 @@ export class DatasetBusiness {
             return "No columns are available for this dataset.";
         }
 
+        // Reads the top rows from the parquet file through Python
         const ingestPath = BuildIngestFilePath(DatasetUid);
 
         const response = await RunPython<Record<string, unknown>[]>(
@@ -405,11 +399,8 @@ export class DatasetBusiness {
     }
 
 
-    // Resolves the raw uploaded file for a dataset so it can be streamed as-is. Used for the
-    // "download the original" path, which skips the Python conversion step and is the only
-    // option for unprocessed datasets (the parquet mirror has not been built yet). Returns an
-    // error message when the dataset is missing, not the caller's, deleted, its upload is not
-    // complete, or when the raw file is unexpectedly missing on disk.
+    /* Returns the path and download name of the original uploaded file.
+    Works for unprocessed datasets too. Returns an error message on failure. */
     static async ResolveDownloadRawDataset(UserId: number, DatasetUid: string): Promise<DatasetRawDownloadPlan | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -438,8 +429,7 @@ export class DatasetBusiness {
             return "Raw dataset file is missing on disk.";
         }
 
-        // Serve the file under the user-facing name (what they uploaded), not the internal
-        // UploadedFile placeholder we stored on disk.
+        // Downloads under the dataset's name, not the name stored on disk
         const safeBase = SanitizeDownloadBaseName(dataset.filename);
         const suggestedDownloadName = `${safeBase}${dataset.extension}`;
 
@@ -451,11 +441,8 @@ export class DatasetBusiness {
     }
 
 
-    // Validates ownership + processing state, then asks the data-polish-py side to write the download
-    // artifact(s) into a dedicated scratch folder for this (user, dataset). Returns a plan the
-    // UI uses to trigger the follow-up GET /Dataset/DownloadIngestedDataset/:datasetUid call.
-    // Returns an error message when the dataset is missing, deleted, not processed, or when
-    // Python fails.
+    /* Generates the download file(s) of a processed dataset (Excel, CSV or Parquet) in a temp folder.
+    The UI then calls DownloadIngestedDataset to fetch them. Returns an error message on failure. */
     static async PrepareDownloadIngestedDataset(UserId: number, DatasetUid: string, DownloadedFileTypeValue: number): Promise<DatasetDownloadPlan | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -485,6 +472,7 @@ export class DatasetBusiness {
             return "Dataset is not processed yet.";
         }
 
+        // Asks Python to write the download file(s)
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
         const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
         const ingestPath = BuildIngestFilePath(DatasetUid);
@@ -505,6 +493,7 @@ export class DatasetBusiness {
             return "Could not prepare the dataset for download. Please try again.";
         }
 
+        // Excel output can be several files, so it's downloaded as a zip
         const isArchive = response.data.format === "excel";
         const suggestedDownloadName = isArchive ? `${generatedFileName}.zip` : response.data.files[0];
 
@@ -519,11 +508,8 @@ export class DatasetBusiness {
     }
 
 
-    // Looks at the scratch folder a prior PrepareDownloadIngestedDataset populated and returns
-    // the plan the controller needs to stream it: either the single generated file (CSV /
-    // Parquet) or the full list of files to zip (Excel). Does not read the files themselves —
-    // the controller is responsible for streaming. Returns an error message when the dataset
-    // is missing, deleted, not processed, or when the scratch folder is empty.
+    /* Finds the files PrepareDownloadIngestedDataset generated and returns what to send:
+    one CSV/Parquet file, or the Excel files to zip. Returns an error message on failure. */
     static async ResolveDownloadIngestedDataset(UserId: number, DatasetUid: string): Promise<DatasetDownloadPlan | string> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -550,6 +536,7 @@ export class DatasetBusiness {
         const destinationFolderPath = BuildDatasetDownloadFolderPath(UserId, DatasetUid);
         const generatedFileName = SanitizeDownloadBaseName(dataset.filename);
 
+        // Lists the generated files
         let entries: string[];
         try {
             entries = (await fs.promises.readdir(destinationFolderPath)).sort();
@@ -561,8 +548,7 @@ export class DatasetBusiness {
             return "Download has not been prepared. Please try again.";
         }
 
-        // Reconstruct the plan from what Python wrote: a single .csv or .parquet means a direct
-        // stream; otherwise (one or more .xlsx chunks) means zip the folder on the fly.
+        // A .csv or .parquet file is sent as is; otherwise the .xlsx files are zipped
         const csvMatch = entries.find((Name) => Name.toLowerCase().endsWith(".csv"));
         const parquetMatch = entries.find((Name) => Name.toLowerCase().endsWith(".parquet"));
 
@@ -599,15 +585,14 @@ export class DatasetBusiness {
     }
 
 
-    // Exposed so the controller can turn a DatasetDownloadPlan back into a concrete folder.
+    /* Returns the temp folder that holds a dataset's generated download files. */
     static GetIngestedDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
         return BuildDatasetDownloadFolderPath(UserId, DatasetUid);
     }
 
 
-    // Renames a dataset. Returns an error message when the dataset doesn't exist, doesn't belong
-    // to the caller, is deleted, or when the new name fails validation; null once filename and
-    // modified_on have been updated.
+    /* Renames a dataset and adds a history row in one transaction.
+    Returns an error message, or null on success. */
     static async UpdateName(UserId: number, DatasetUid: string, NewName: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -624,7 +609,7 @@ export class DatasetBusiness {
             return "Dataset name must be 255 characters or fewer.";
         }
 
-        // Disallow path separators or control chars — the filename is used later for file paths.
+        // Blocks characters that aren't allowed in file names
         if (/[\\/:*?"<>|\x00-\x1f]/.test(trimmed)) {
             return "Dataset name contains invalid characters.";
         }
@@ -632,7 +617,7 @@ export class DatasetBusiness {
         const datasetId = datasetIdOrError;
         const pool = await ConnectionPool;
 
-        // The previous name is only needed for the history message.
+        // Reads the current name for the history message
         const [nameRows] = await pool.query<DatasetNameRow[]>(
             `SELECT filename FROM T_DATASET WHERE id = ? LIMIT 1`,
             [datasetId]
@@ -640,11 +625,12 @@ export class DatasetBusiness {
 
         const previousName = nameRows[0].filename;
 
-        // Nothing changed, so there is nothing to update or record.
+        // Rejects renaming to the same name
         if (previousName === trimmed) {
             return "You can not rename the dataset to the same name it already has.";
         }
 
+        // Renames the dataset and adds a history row in one transaction
         const connection = await pool.getConnection();
         try {
             await connection.beginTransaction();
@@ -672,11 +658,8 @@ export class DatasetBusiness {
     }
 
 
-    // Renames one column of a dataset in both the DB and the INGEST parquet file. RAW stays
-    // untouched. The DB mutation runs in a transaction that only commits once the parquet
-    // rewrite (via a sibling .tmp + atomic rename) succeeds; if the file side fails, the DB
-    // side rolls back so neither layer ends up out of sync. Returns an error message on
-    // failure; null on success.
+    /* Renames a column in the database and in the processed parquet file (the raw file is unchanged).
+    The database changes roll back if the file rename fails. Returns an error message, or null on success. */
     static async UpdateColumnName(UserId: number, DatasetUid: string, ColumnId: number, NewName: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -717,6 +700,7 @@ export class DatasetBusiness {
             return "Dataset is not processed yet.";
         }
 
+        // Reads the column's current name
         const [columnLookup] = await pool.query<ColumnLookupRow[]>(
             `SELECT column_name FROM T_COLUMN WHERE id = ? AND dataset_id = ? LIMIT 1`,
             [ColumnId, dataset.id]
@@ -734,19 +718,14 @@ export class DatasetBusiness {
 
         const ingestPath = BuildIngestFilePath(DatasetUid);
 
-        // Pre-rewrite size — captured before the transaction opens so we can apply the size
-        // delta to used_storage after Python rewrites the parquet. A rename usually nudges
-        // the file size by a few bytes (metadata/dictionary reshuffling) and can go either
-        // way. SafeGetFileSize logs and returns null on failure; in that case the quota
-        // update further down is skipped.
+        // File size before the rename, used to update the storage quota (null skips the update)
         const sizeBefore = await SafeGetFileSize(ingestPath, `Dataset ${DatasetUid} ingested parquet (before column rename)`);
 
         const connection = await pool.getConnection();
         try {
             await connection.beginTransaction();
 
-            // Scoping the UPDATE to this dataset's id means a mismatched column id affects no
-            // rows, which the affectedRows check turns into a clear 'column not found' message.
+            // Renames the column; no rows changed means the column isn't in this dataset
             const [result] = await connection.execute<ResultSetHeader>(
                 `UPDATE T_COLUMN SET column_name = ?, modified_on = NOW(3) WHERE id = ? AND dataset_id = ?`,
                 [trimmed, ColumnId, dataset.id]
@@ -762,8 +741,7 @@ export class DatasetBusiness {
                 [dataset.id]
             );
 
-            // Python runs AFTER the DB writes but BEFORE commit: if the file rewrite fails, the
-            // rollback below undoes the DB side so nothing is left out of sync.
+            // Renames the column in the parquet file before commit, so a failure rolls back the database
             const response = await RunPython<{ filePath: string; oldName: string; newName: string }>(
                 "RenameColumnInParquet",
                 { FilePath: ingestPath, OldName: oldName, NewName: trimmed },
@@ -776,9 +754,7 @@ export class DatasetBusiness {
                 return "Could not rename the column in the file. Please try again.";
             }
 
-            // Stat the parquet after Python has swapped the rewritten file in, then hand
-            // both sizes to the shared accounting util — it updates T_DATASET.filesize and
-            // the owner's used_storage delta inside this same transaction.
+            // Updates the dataset size and the user's used storage with the size change
             const sizeAfter = await SafeGetFileSize(ingestPath, `Dataset ${DatasetUid} ingested parquet (after column rename)`);
             await ApplyIngestedSizeChange(connection, {
                 DatasetId: dataset.id,
@@ -806,11 +782,8 @@ export class DatasetBusiness {
     }
 
 
-    // Removes one column from a dataset: the row from T_COLUMN and the matching column from the
-    // INGEST parquet file. RAW stays untouched. Both the DB mutation and the file rewrite must
-    // succeed or neither takes effect; the file side writes to a sibling .tmp first and renames
-    // atomically, and the DB mutation runs in a transaction that rolls back if the file rewrite
-    // fails. Returns an error message on failure; null on success.
+    /* Deletes a column from the database and from the processed parquet file (the raw file is unchanged).
+    The database changes roll back if the file update fails. Returns an error message, or null on success. */
     static async DeleteColumn(UserId: number, DatasetUid: string, ColumnId: number): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -837,6 +810,7 @@ export class DatasetBusiness {
             return "Dataset is not processed yet.";
         }
 
+        // Reads the column's name
         const [columnRows] = await pool.query<ColumnLookupRow[]>(
             `SELECT column_name FROM T_COLUMN WHERE id = ? AND dataset_id = ? LIMIT 1`,
             [ColumnId, dataset.id]
@@ -849,16 +823,14 @@ export class DatasetBusiness {
         const columnName = columnRows[0].column_name;
         const ingestPath = BuildIngestFilePath(DatasetUid);
 
-        // Pre-rewrite size — captured before the transaction opens so we can apply the
-        // (usually negative) delta to used_storage after Python shrinks the parquet.
-        // SafeGetFileSize logs and returns null on failure; in that case the quota update
-        // further down is skipped.
+        // File size before the delete, used to update the storage quota (null skips the update)
         const sizeBefore = await SafeGetFileSize(ingestPath, `Dataset ${DatasetUid} ingested parquet (before column delete)`);
 
         const connection = await pool.getConnection();
         try {
             await connection.beginTransaction();
 
+            // Deletes the column row
             await connection.execute(
                 `DELETE FROM T_COLUMN WHERE id = ? AND dataset_id = ?`,
                 [ColumnId, dataset.id]
@@ -869,8 +841,7 @@ export class DatasetBusiness {
                 [dataset.id]
             );
 
-            // Python runs AFTER the DB writes but BEFORE commit: if the file rewrite fails, the
-            // rollback below undoes the DB side so nothing is left out of sync.
+            // Removes the column from the parquet file before commit, so a failure rolls back the database
             const response = await RunPython<{ filePath: string; columnName: string }>(
                 "DeleteColumnFromParquet",
                 { FilePath: ingestPath, ColumnName: columnName },
@@ -883,9 +854,7 @@ export class DatasetBusiness {
                 return "Could not delete the column from the file. Please try again.";
             }
 
-            // Stat the parquet after Python has swapped the rewritten file in, then hand
-            // both sizes to the shared accounting util — it updates T_DATASET.filesize and
-            // the owner's used_storage delta inside this same transaction.
+            // Updates the dataset size and the user's used storage with the size change
             const sizeAfter = await SafeGetFileSize(ingestPath, `Dataset ${DatasetUid} ingested parquet (after column delete)`);
             await ApplyIngestedSizeChange(connection, {
                 DatasetId: dataset.id,
@@ -913,10 +882,8 @@ export class DatasetBusiness {
     }
 
 
-    // Soft-deletes a dataset (is_active = 0). Returns an error message when the dataset doesn't
-    // exist, doesn't belong to the caller, is already deleted, or is currently being processed;
-    // null once is_active has been flipped off. Hard delete would strand the raw file and any
-    // T_COLUMN rows, which can be cleaned up separately.
+    /* Moves a dataset to the recycle bin (is_active = 0) and schedules its permanent deletion.
+    Not allowed while it's queued or processing. Returns an error message, or null on success. */
     static async Delete(UserId: number, DatasetUid: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Active);
         if (typeof datasetIdOrError === "string") {
@@ -943,7 +910,7 @@ export class DatasetBusiness {
             return "Dataset is currently being processed. Try again once it finishes.";
         }
 
-        // UNIX epoch (seconds) at which a cleanup job may permanently remove the dataset.
+        // Time (UNIX seconds) after which the dataset can be permanently deleted
         const autoDeletionTime = Math.floor(Date.now() / 1000) + AutoDeletionDays * SecondsPerDay;
 
         const connection = await pool.getConnection();
@@ -955,8 +922,7 @@ export class DatasetBusiness {
                 [TrueFalse.False, dataset.id]
             );
 
-            // ON DUPLICATE KEY: a dataset deleted → restored → deleted again just refreshes the
-            // auto-deletion deadline instead of leaving a stale row behind.
+            // Schedules the deletion; deleting again later just resets the time
             await connection.execute(
                 `INSERT INTO T_DELETED_DATASET (dataset_id, auto_deletion_time)
                  VALUES (?, ?)
@@ -982,9 +948,8 @@ export class DatasetBusiness {
     }
 
 
-    // Restores a soft-deleted dataset (is_active flipped back to 1). Returns an error message
-    // when the dataset doesn't exist, doesn't belong to the caller, or isn't currently deleted;
-    // null once is_active and modified_on have been updated.
+    /* Restores a dataset from the recycle bin and cancels its scheduled deletion.
+    Returns an error message, or null on success. */
     static async Restore(UserId: number, DatasetUid: string): Promise<string | null> {
         const datasetIdOrError = await CommonBusiness.ResolveDatasetOwnership(DatasetUid, UserId, Status.Inactive);
         if (typeof datasetIdOrError === "string") {
@@ -1002,7 +967,7 @@ export class DatasetBusiness {
                 [TrueFalse.True, datasetIdOrError]
             );
 
-            // Cancels the pending auto-deletion the Delete flow queued.
+            // Cancels the scheduled deletion
             await connection.execute(
                 `DELETE FROM T_DELETED_DATASET WHERE dataset_id = ?`,
                 [datasetIdOrError]

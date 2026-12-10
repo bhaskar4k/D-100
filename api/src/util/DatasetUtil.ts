@@ -18,6 +18,7 @@ if (!DOWNLOAD_TEMP_PATH) {
 const UploadedFileName = process.env.UPLOAD_FILE_NAME || "UploadedFile";
 
 
+/* Returns the allowed upload extensions from .env, lower-case and starting with a dot. */
 export function GetAllowedExtensions(): string[] {
     return (process.env.UPLOAD_ALLOWED_EXTENSIONS || ".xlsx,.xls,.csv,.parquet")
         .split(",")
@@ -27,26 +28,31 @@ export function GetAllowedExtensions(): string[] {
 }
 
 
+/* Checks whether the file's extension is allowed for upload. */
 export function IsSupportedFile(FileName: string): boolean {
     return GetAllowedExtensions().includes(path.extname(FileName).toLowerCase());
 }
 
 
+/* Returns the path of a dataset's original uploaded file. */
 export function BuildRawFilePath(DatasetUid: string, Extension: string): string {
     return path.join(path.resolve(RAW_UPLOAD_PATH!), DatasetUid, `${UploadedFileName}${Extension}`);
 }
 
 
+/* Returns the path of a dataset's processed parquet file. */
 export function BuildIngestFilePath(DatasetUid: string): string {
     return path.join(path.resolve(INGEST_UPLOAD_PATH!), DatasetUid, `${UploadedFileName}.parquet`);
 }
 
 
+/* Returns the temp folder for a user's generated download files of a dataset. */
 export function BuildDatasetDownloadFolderPath(UserId: number, DatasetUid: string): string {
     return path.join(path.resolve(DOWNLOAD_TEMP_PATH!), String(UserId), String(DatasetUid), "IngestedDataset");
 }
 
 
+/* Replaces characters that aren't allowed in file names; falls back to "dataset". */
 export function SanitizeDownloadBaseName(RawName: string): string {
     const Cleaned = (RawName ?? "").trim().replace(/[\\/:*?"<>|\x00-\x1f]/g, "_");
     return Cleaned.length > 0 ? Cleaned : "dataset";

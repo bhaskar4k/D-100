@@ -11,6 +11,7 @@ const config = {
 const database = process.env.DB_NAME || "data_polish";
 
 
+/* Creates the database if it doesn't exist, then returns a connection pool for it. */
 export async function InitializeDatabase(): Promise<Pool> {
     console.log("=====================================================");
     console.log(" Started :: Connect Database\n");

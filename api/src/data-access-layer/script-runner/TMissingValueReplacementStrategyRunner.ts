@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_MISSING_VALUE_REPLACEMENT_STRATEGY.sql to create the T_MISSING_VALUE_REPLACEMENT_STRATEGY table. */
 export async function ExecuteTMissingValueReplacementStrategyScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

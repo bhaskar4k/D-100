@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_COLUMN.sql to create the T_COLUMN table. */
 export async function ExecuteTColumnScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

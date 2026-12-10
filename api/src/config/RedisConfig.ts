@@ -5,6 +5,7 @@ import { ConnectionPool } from "../data-access-layer/database";
 const url = process.env.REDIS_URL || "redis://localhost:6379";
 
 
+/* Connects to Redis and returns the client. */
 export async function InitializeRedis() {
     console.log("=====================================================");
     console.log(" Started :: Connect Redis\n");
@@ -29,4 +30,5 @@ export async function InitializeRedis() {
 }
 
 
+// Connects Redis after the database is ready
 export const RedisConnection = ConnectionPool.then(() => InitializeRedis());

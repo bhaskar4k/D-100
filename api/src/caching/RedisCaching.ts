@@ -1,10 +1,8 @@
 import { RedisConnection } from "../config/RedisConfig";
 
-// Single entry point for plain key/value Redis access. Callers pass strings; anything
-// structured should be JSON.stringify'd before Add and JSON.parse'd after Get.
+// Shared helpers for Redis reads and writes. Values are strings; JSON-encode objects first.
 export class RedisCaching {
-    // Stores Value under Key. With TtlSeconds the key expires after that many seconds;
-    // without it the key never expires.
+    /* Saves a value under the key. With TtlSeconds the key expires; without it, it never expires. */
     static async Add(Key: string, Value: string, TtlSeconds?: number): Promise<void> {
         const redis = await RedisConnection;
 
@@ -15,14 +13,13 @@ export class RedisCaching {
         }
     }
 
-    // Returns the value stored under Key, or null when the key is missing or expired.
+    /* Returns the value under the key, or null if it's missing or expired. */
     static async Get(Key: string): Promise<string | null> {
         const redis = await RedisConnection;
         return await redis.get(Key);
     }
 
-    // Adds Member to the set stored under Key (creating the set if needed). With TtlSeconds
-    // the whole set's expiry is reset to that many seconds after the add.
+    /* Adds a member to the set under the key. With TtlSeconds the set's expiry is reset. */
     static async AddToSet(Key: string, Member: string, TtlSeconds?: number): Promise<void> {
         const redis = await RedisConnection;
         await redis.sAdd(Key, Member);
@@ -32,13 +29,13 @@ export class RedisCaching {
         }
     }
 
-    // Returns how many members the set under Key has; 0 when the key is missing.
+    /* Returns how many members the set has; 0 if it doesn't exist. */
     static async CountSet(Key: string): Promise<number> {
         const redis = await RedisConnection;
         return await redis.sCard(Key);
     }
 
-    // Deletes one or more keys and returns how many were actually removed.
+    /* Deletes one or more keys and returns how many were removed. */
     static async Delete(Keys: string | string[]): Promise<number> {
         const keys = Array.isArray(Keys) ? Keys : [Keys];
 

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_MENU_MASTER.sql to create the T_MENU_MASTER table. */
 export async function ExecuteTMenuMasterScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

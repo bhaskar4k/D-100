@@ -1,5 +1,4 @@
-// String enum stored in T_STORAGE_MASTER.enum. Values are the contract with any consumer
-// that reads storage plans; never rename, only add.
+// Storage plan names stored in T_STORAGE_MASTER.enum: never rename, only add
 export enum StorageMaster {
     BRONZE = "BRONZE",
     SILVER = "SILVER",
@@ -9,14 +8,11 @@ export enum StorageMaster {
     UNLIMITED = "UNLIMITED",
 }
 
-// 1 GiB expressed in bytes. Storage quotas are stored as raw byte counts so the DB never has
-// to know about display units.
+// 1 GiB in bytes (quotas are stored in bytes)
 export const BYTES_PER_GIB = 1024 ** 3;
 export const MAX_BIGINT_SIGNED = "9223372036854775807";
 
-// Byte allowance per plan. Single source of truth for the seeder and any runtime lookup
-// (e.g. upgrading a user's quota). `satisfies` keeps the keys exhaustive — adding a new
-// StorageMaster member fails here until a size is defined for it.
+// Bytes allowed per plan. A new plan won't compile until its size is added here
 export const STORAGE_MASTER_BYTES = {
     [StorageMaster.BRONZE]: 5 * BYTES_PER_GIB,
     [StorageMaster.SILVER]: 10 * BYTES_PER_GIB,

@@ -41,6 +41,14 @@ export interface DatasetCountRow extends RowDataPacket {
     total: number;
 }
 
+export interface DatasetRowForProcessing extends RowDataPacket {
+    id: number;
+    dataset_uid: string;
+    extension: string;
+    created_by: number;
+}
+
+
 export interface DatafileMetadata {
     rowCount: number;
     columnInfo: DatafileColumnMetadata[];
@@ -158,8 +166,7 @@ export interface DatasetPreviewResult {
     topN: number;
 }
 
-// Result of a PrepareDownload call: tells the UI what the follow-up Download endpoint will
-// deliver (a single CSV / parquet, or a zip of Excel chunks) and under what name.
+// What the download endpoint will send (one CSV/Parquet file or a zip of Excel files) and its name
 export interface DatasetDownloadPlan {
     datasetUid: string;
     downloadedFileType: number;
@@ -169,9 +176,7 @@ export interface DatasetDownloadPlan {
     isArchive: boolean;
 }
 
-// Lookup result for a raw-file download: the on-disk path to stream and the user-facing
-// name to send on Content-Disposition. Separate from DatasetDownloadPlan because the raw
-// path never involves chunking or zipping.
+// Path and download name of the original uploaded file
 export interface DatasetRawDownloadPlan {
     datasetUid: string;
     filePath: string;

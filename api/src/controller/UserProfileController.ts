@@ -7,6 +7,7 @@ import { Logger } from "../log/Logger";
 
 
 export class UserProfileController {
+    /* Returns the user's profile. */
     static async GetDetails(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("UserProfile.GetDetails -> Called", req.UserData?.id);
@@ -34,9 +35,10 @@ export class UserProfileController {
     }
 
 
+    /* Changes the user's password. */
     static async ChangePassword(req: Request, res: Response): Promise<void> {
         try {
-            // Don't echo the body — it carries the password. Only the user id goes in the log.
+            // Logs only the user id, never the body (it has the password)
             await Logger.Info("UserProfile.ChangePassword -> Called", req.UserData?.id);
 
             const userId = Number(req.UserData!.id);

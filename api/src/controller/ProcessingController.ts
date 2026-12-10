@@ -7,6 +7,7 @@ import { Logger } from "../log/Logger";
 
 
 export class ProcessingController {
+    /* Returns the status of every processing queue. */
     static async GetQueueStatus(req: Request, res: Response): Promise<void> {
         try {
             // await Logger.Info("GetQueueStatus -> Called", req.UserData?.id);

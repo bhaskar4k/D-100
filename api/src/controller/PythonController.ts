@@ -6,8 +6,9 @@ import { HttpStatusCode } from "../enum/HttpStatusCode";
 import { Logger } from "../log/Logger";
 
 
-// Dummy controller
+// Test endpoints for the Python bridge
 export class PythonController {
+    /* Lists the Python functions that can be called. */
     static async Functions(req: Request, res: Response): Promise<void> {
         await Logger.Info("PythonFunctions -> Called", req.UserData?.id);
 
@@ -16,6 +17,7 @@ export class PythonController {
         res.status(HttpStatusCode.OK).json(PythonOutput);
     }
 
+    /* Checks that Python responds. */
     static async Ping(req: Request, res: Response): Promise<void> {
         await Logger.Info("PythonPing -> Called", req.UserData?.id);
 
@@ -25,6 +27,7 @@ export class PythonController {
         res.status(HttpStatusCode.OK).json(PythonOutput);
     }
 
+    /* Sends text to Python and returns it back. */
     static async Echo(req: Request, res: Response): Promise<void> {
         await Logger.Info("PythonEcho -> Called", req.UserData?.id);
         
@@ -36,6 +39,7 @@ export class PythonController {
         res.status(HttpStatusCode.OK).json(PythonOutput);
     }
 
+    /* Adds two numbers in Python. */
     static async Add(req: Request, res: Response): Promise<void> {
         await Logger.Info("PythonAdd -> Called", req.UserData?.id);
 
@@ -48,6 +52,7 @@ export class PythonController {
         res.status(HttpStatusCode.OK).json(PythonOutput);
     }
 
+    /* Divides two numbers in Python. */
     static async Divide(req: Request, res: Response): Promise<void> {
         await Logger.Info("PythonDivide -> Called", req.UserData?.id);
 
@@ -60,6 +65,7 @@ export class PythonController {
         res.status(HttpStatusCode.OK).json(PythonOutput);
     }
 
+    /* Reads metadata of a fixed test file through Python. */
     static async GetFileMetadata(req: Request, res: Response): Promise<void> {
         await Logger.Info("PythonGetFileMetadata -> Called", req.UserData?.id);
 

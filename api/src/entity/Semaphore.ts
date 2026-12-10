@@ -1,5 +1,4 @@
-// Caps how many jobs run concurrently. Each worker job keeps its own instance at module
-// level, so a slot held by a job launched on tick N is still held when tick N+1 fires.
+// Limits how many jobs run at the same time. Each worker job keeps one instance for its whole life
 export class Semaphore {
     private Available: number;
     private readonly Waiters: Array<() => void> = [];
@@ -8,6 +7,7 @@ export class Semaphore {
         this.Available = Max;
     }
 
+    /* Takes a slot, waiting until one is free. */
     async Acquire(): Promise<void> {
         if (this.Available > 0) {
             this.Available -= 1;
@@ -16,6 +16,7 @@ export class Semaphore {
         await new Promise<void>((Resolve) => this.Waiters.push(Resolve));
     }
 
+    /* Frees a slot, handing it straight to the next waiter if there is one. */
     Release(): void {
         const Next = this.Waiters.shift();
         if (Next) {

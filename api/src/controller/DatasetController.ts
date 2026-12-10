@@ -14,10 +14,12 @@ const MaxSearchLength = 100;
 
 
 export class DatasetController {
+    /* Returns one page of the user's active datasets, with optional search. */
     static async GetAll(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("GetAllDatasets -> Called", req.UserData?.id);
 
+            // Reads paging and search from the query string
             const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
             const pageSize = Math.min(MaxPageSize, Math.max(1, Math.floor(Number(req.query.pageSize)) || DefaultPageSize));
 
@@ -36,6 +38,7 @@ export class DatasetController {
     }
 
 
+    /* Returns all of the user's active datasets without paging. */
     static async GetAllActive(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("GetAllActiveDatasets -> Called", req.UserData?.id);
@@ -53,10 +56,12 @@ export class DatasetController {
     }
 
 
+    /* Returns one page of the user's deleted datasets, with optional search. */
     static async GetDeleted(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("GetDeletedDatasets -> Called", req.UserData?.id);
 
+            // Reads paging and search from the query string
             const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
             const pageSize = Math.min(MaxPageSize, Math.max(1, Math.floor(Number(req.query.pageSize)) || DefaultPageSize));
 
@@ -75,6 +80,7 @@ export class DatasetController {
     }
 
 
+    /* Restores a dataset from the recycle bin. */
     static async Restore(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetRestore -> Called", req.UserData?.id);
@@ -101,6 +107,7 @@ export class DatasetController {
     }
 
 
+    /* Returns a dataset's details and columns. */
     static async GetDetails(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("GetDatasetDetails -> Called", req.UserData?.id);
@@ -127,6 +134,7 @@ export class DatasetController {
     }
 
 
+    /* Generates the download file(s) of a processed dataset in the chosen format. */
     static async PrepareDownloadIngestedDataset(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("PrepareDownloadIngestedDataset -> Called", req.UserData?.id);
@@ -154,6 +162,7 @@ export class DatasetController {
     }
 
 
+    /* Streams the prepared download: one CSV/Parquet file, or the Excel files as a zip. */
     static async DownloadIngestedDataset(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DownloadIngestedDataset -> Called", req.UserData?.id);
@@ -170,12 +179,12 @@ export class DatasetController {
 
             const folderPath = DatasetBusiness.GetIngestedDatasetDownloadFolderPath(userId, datasetUid);
 
-            // Use RFC 5987 attribute for the UTF-8 variant so non-ASCII characters in a
-            // dataset name do not break browser downloads.
+            // Sets the download name; the UTF-8 form keeps non-ASCII names working
             const asciiFallback = plan.suggestedDownloadName.replace(/[^\x20-\x7e]/g, "_");
             const disposition = `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(plan.suggestedDownloadName)}`;
             res.setHeader("Content-Disposition", disposition);
 
+            // Streams a single CSV or Parquet file
             if (!plan.isArchive) {
                 const filePath = path.join(folderPath, plan.files[0]);
                 const extension = path.extname(filePath).toLowerCase();
@@ -195,8 +204,7 @@ export class DatasetController {
                 return;
             }
 
-            // Excel: zip the folder's chunk files on the fly so the client receives a single
-            // archive without the server having to pre-build and persist it on disk.
+            // Zips the Excel files while streaming, without saving the zip to disk
             res.setHeader("Content-Type", "application/zip");
 
             const archive = archiver("zip", { zlib: { level: 6 } });
@@ -231,6 +239,7 @@ export class DatasetController {
     }
 
 
+    /* Streams the original uploaded file. */
     static async DownloadRawDataset(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DownloadRawDataset -> Called", req.UserData?.id);
@@ -245,6 +254,7 @@ export class DatasetController {
                 return;
             }
 
+            // Sets the download name; the UTF-8 form keeps non-ASCII names working
             const asciiFallback = plan.suggestedDownloadName.replace(/[^\x20-\x7e]/g, "_");
             const disposition = `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(plan.suggestedDownloadName)}`;
             res.setHeader("Content-Disposition", disposition);
@@ -272,6 +282,7 @@ export class DatasetController {
     }
 
 
+    /* Returns the first rows of a processed dataset. */
     static async Preview(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("PreviewDataset -> Called", req.UserData?.id);
@@ -298,6 +309,7 @@ export class DatasetController {
     }
 
 
+    /* Deletes a column from a dataset. */
     static async DeleteColumn(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetDeleteColumn -> Called", req.UserData?.id);
@@ -325,6 +337,7 @@ export class DatasetController {
     }
 
 
+    /* Renames a column of a dataset. */
     static async UpdateColumnName(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetUpdateColumnName -> Called", req.UserData?.id);
@@ -353,6 +366,7 @@ export class DatasetController {
     }
 
 
+    /* Renames a dataset. */
     static async UpdateName(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetUpdateName -> Called", req.UserData?.id);
@@ -380,6 +394,7 @@ export class DatasetController {
     }
 
 
+    /* Moves a dataset to the recycle bin. */
     static async Delete(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetDelete -> Called", req.UserData?.id);
@@ -406,6 +421,7 @@ export class DatasetController {
     }
 
 
+    /* Queues a dataset for processing. */
     static async Process(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetProcess -> Called", req.UserData?.id);

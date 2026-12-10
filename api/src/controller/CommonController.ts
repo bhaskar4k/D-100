@@ -8,6 +8,7 @@ import { MenuItem } from "../entity/CommonEntity";
 
 
 export class CommonController {
+    /* Returns the menu for a logged-in or a guest user. */
     static async GetMenu(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("GetMenu -> Called", req.UserData?.id);

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_USER_MASTER.sql to create the T_USER_MASTER table. */
 export async function ExecuteTUserMasterScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

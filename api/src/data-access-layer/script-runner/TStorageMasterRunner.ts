@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_STORAGE_MASTER.sql to create the T_STORAGE_MASTER table. */
 export async function ExecuteTStorageMasterScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),
