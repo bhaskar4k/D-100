@@ -17,6 +17,7 @@ import { GetRabbitMqChannel } from "../config/RabbitMqConfig";
 
 const MissingValueHandlingQueue = process.env.RABBITMQ_MISSING_VALUE_HANDLING_QUEUE_NAME || "MISSING_VALUE_HANDLING";
 
+// Column data types each replacement strategy can be applied to
 const ALLOWED_DATATYPES_BY_STRATEGY: Record<MissingValueReplacementStrategy, DataType[]> = {
     [MissingValueReplacementStrategy.Mean]: NUMERIC_TYPES,
     [MissingValueReplacementStrategy.Median]: NUMERIC_TYPES,
@@ -29,6 +30,8 @@ const ALLOWED_DATATYPES_BY_STRATEGY: Record<MissingValueReplacementStrategy, Dat
 };
 
 export class DataCleaningBusiness {
+    /* Returns the active missing-value replacement strategies,
+    each with the column data types it can be applied to. */
     static async DoGetMissingValueReplacementStrategies(): Promise<MissingValueReplacementStrategyItem[]> {
         const pool = await ConnectionPool;
 
@@ -56,12 +59,8 @@ export class DataCleaningBusiness {
         });
     }
 
-    // Validates the request, resolves the column + strategy from the DB (so the worker never
-    // has to look them up), and enqueues a single message onto RabbitMQ. The dataset's
-    // processing_status is left as-is here — the worker flips it to PROCESSING on pickup, per
-    // the agreed hand-off contract.
-    //
-    // Returns an error message string when the request can't proceed; null on success.
+    /* Validates a missing-value handling request and queues it for the worker.
+    Marks the dataset IN_QUEUE. Returns an error message, or null on success. */
     static async DoHandleMissingValue(UserId: number, Request: HandleMissingValueRequest): Promise<string | null> {
         const datasetUid = (Request?.datasetUid ?? "").trim();
         const columnId = Number(Request?.columnId);
@@ -83,6 +82,7 @@ export class DataCleaningBusiness {
 
         const pool = await ConnectionPool;
 
+        // Checks the dataset is processed and not already queued
         const [datasetRows] = await pool.query<DatasetUidRow[]>(
             `SELECT id, dataset_uid, created_by, is_processed, processing_status
              FROM T_DATASET
@@ -102,6 +102,7 @@ export class DataCleaningBusiness {
             return "Dataset is already queued or being processed.";
         }
 
+        // Checks the column exists and is nullable
         const [columnRows] = await pool.query<ColumnByIdRow[]>(
             `SELECT id, dataset_id, column_name, type, nullable
              FROM T_COLUMN
@@ -120,6 +121,7 @@ export class DataCleaningBusiness {
             return "Column is not nullable; nothing to clean.";
         }
 
+        // Checks the strategy is active and fits the column's data type
         const [strategyRows] = await pool.query<StrategyByIdRow[]>(
             `SELECT id, replacment_strategy_enum, is_active
              FROM t_missing_value_replacement_strategy_master
@@ -139,6 +141,7 @@ export class DataCleaningBusiness {
             return "The selected strategy is not applicable to this column's data type.";
         }
 
+        // Constant strategy needs a non-empty value
         let constantValue: string | null = null;
 
         if (strategyEnum === MissingValueReplacementStrategy.Constant) {
@@ -149,6 +152,7 @@ export class DataCleaningBusiness {
             }
         }
 
+        // Sends the job to RabbitMQ
         const payload: MissingValueHandlingQueuePayload = {
             datasetId: Number(dataset.id),
             datasetUid: dataset.dataset_uid,
@@ -167,9 +171,7 @@ export class DataCleaningBusiness {
             { persistent: true, contentType: "application/json" }
         );
 
-        // The row is now in RabbitMQ; the worker flips it to PROCESSING on pickup. Clear the
-        // timing fields so stale values from a previous run never show up in the UI's queued
-        // state.
+        // Marks the dataset IN_QUEUE and clears timings from the previous run
         await pool.execute(
             `UPDATE T_DATASET
              SET is_processed = ?,

@@ -10,14 +10,12 @@ import { GetMenuCacheKey } from "../util/CacheKeyUtil";
 
 
 export class CommonBusiness {
-    // Separate cache per audience so an authenticated user never sees the public menu and vice
-    // versa. Each variant is populated on first access and reused on every subsequent call.
-    // Cached forever: the menu changes only via a reseed, and that path should flush these keys.
+    /* Returns the menu tree for a logged-in or a guest user.
+    Each menu is cached in Redis with no expiry; a reseed should clear the cache. */
     static async DoGetMenu(User: UserData): Promise<MenuItem[]> {
         const isAuthenticated = User.auth === true;
         const cacheKey = GetMenuCacheKey(isAuthenticated);
-        // Cache lookup never fails the request: a Redis blip just falls through to the DB and
-        // tries to repopulate below.
+        // Returns the cached menu. A Redis failure falls through to the database
         try {
             const cached = await RedisCaching.Get(cacheKey);
             if (cached) {
@@ -46,7 +44,7 @@ export class CommonBusiness {
         const menuMap = new Map<number, MenuItem>();
         const rootMenus: MenuItem[] = [];
 
-        // Create every menu item first.
+        // Creates every menu item
         for (const row of rows) {
             menuMap.set(row.id, {
                 id: row.id,
@@ -57,7 +55,7 @@ export class CommonBusiness {
             });
         }
 
-        // Build the parent-child hierarchy.
+        // Attaches each item to its parent to build the tree
         for (const row of rows) {
             const menuItem = menuMap.get(row.id)!;
 
@@ -72,8 +70,7 @@ export class CommonBusiness {
             }
         }
 
-        // Cache write is best-effort: the caller already has a valid menu, so a failed SET
-        // just means the next request will rebuild from the DB again.
+        // Caches the menu. A failed write only means the next call rebuilds it
         try {
             await RedisCaching.Add(cacheKey, JSON.stringify(rootMenus));
         } catch (error) {
@@ -84,8 +81,8 @@ export class CommonBusiness {
     }
 
 
-    // Returns the dataset's numeric id when it exists, is active and belongs to the user;
-    // otherwise returns an error message for the caller to send back.
+    /* Checks that the dataset exists, belongs to the user and has the expected active state.
+    Returns the dataset id, or an error message for the caller to send back. */
     static async ResolveDatasetOwnership(DatasetUid: string, UserId: number, IsActive: Status): Promise<number | string> {
         if (!DatasetUid || !IsValidUuid(DatasetUid)) {
             return "A valid dataset identifier is required.";
@@ -110,7 +107,7 @@ export class CommonBusiness {
         if (Number(dataset.created_by) !== Number(UserId)) {
             return "You do not have access to this dataset.";
         }
-        
+
         if (dataset.is_active !== IsActive && IsActive === Status.Active) {
             return "Dataset is permanently deleted or in the recycle bin.";
         }

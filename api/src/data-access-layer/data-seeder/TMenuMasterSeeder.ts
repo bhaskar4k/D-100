@@ -211,6 +211,7 @@ const menuItems: MenuSeed[] = [
     },
 ];
 
+/* Inserts menu items that don't exist yet. Parents must be listed before their children. */
 export async function SeedTMenuMaster(): Promise<void> {
     const pool = await ConnectionPool;
     const connection = await pool.getConnection();
@@ -221,6 +222,7 @@ export async function SeedTMenuMaster(): Promise<void> {
         const menuIds = new Map<string, number>();
 
         for (const item of menuItems) {
+            // Finds the parent's id from the items already seeded
             let parentId: number | null = null;
 
             if (item.parentLabel !== null) {
@@ -235,6 +237,7 @@ export async function SeedTMenuMaster(): Promise<void> {
                 parentId = parent;
             }
 
+            // Inserts the item unless it already exists under the same parent
             const [existing] = await connection.execute<any[]>(
                 `SELECT ID
                  FROM T_MENU_MASTER

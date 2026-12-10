@@ -6,6 +6,7 @@ import { Logger } from "./log/Logger";
 import { InitializeJobInfrastructure } from "./service-initializer/JobService";
 
 
+/* Sets up the infrastructure, starts the worker jobs and the queue status endpoint. Exits if startup fails. */
 async function StartJobServer(): Promise<void> {
     try {
         await InitializeJobInfrastructure();

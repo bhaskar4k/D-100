@@ -8,10 +8,12 @@ import { Logger } from "../log/Logger";
 
 
 export class UploadController {
+    /* Starts a chunked upload after checking the file name, type and size. */
     static async Initiate(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("UploadInitiate -> Called", req.UserData?.id);
 
+            // Validates the file name, extension and size
             const { fileName, fileSize } = req.body ?? {};
 
             if (typeof fileName !== "string" || !fileName.trim()) {
@@ -49,6 +51,7 @@ export class UploadController {
     }
 
 
+    /* Receives one chunk of an upload as raw bytes. */
     static async Chunk(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("UploadChunk -> Called", req.UserData?.id);
@@ -79,6 +82,7 @@ export class UploadController {
     }
 
 
+    /* Finishes an upload once all chunks have arrived. */
     static async Complete(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("UploadComplete -> Called", req.UserData?.id);

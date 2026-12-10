@@ -9,6 +9,7 @@ const Folders = [
 ];
 
 
+/* Creates the RAW, INGEST and DOWNLOAD storage folders if they don't exist. */
 export async function InitializeStorage(): Promise<void> {
     console.log("=====================================================");
     console.log(" Started :: Create Storage Folders\n");

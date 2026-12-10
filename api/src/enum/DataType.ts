@@ -1,4 +1,4 @@
-// never renumber, only add.
+// Stored as numbers: never renumber, only add
 export enum DataType {
     Integer = 1,
     Float = 2,

@@ -2,9 +2,7 @@ import { ConnectionPool } from "../../data-access-layer/database";
 import { StorageMaster, STORAGE_MASTER_BYTES } from "../../enum/StorageMasterEnum";
 
 
-// STORAGE_MASTER_BYTES already yields a DB-safe value per plan — finite plans hold a plain
-// number of bytes and the UNLIMITED plan holds the max signed BIGINT as a string (mysql2
-// accepts strings for BIGINT without precision loss). The seeder passes it straight through.
+// storage is a number of bytes, or a string for the UNLIMITED plan (too large for a JS number)
 interface StorageMasterSeed {
     name: string;
     enum: StorageMaster;
@@ -13,8 +11,7 @@ interface StorageMasterSeed {
 }
 
 
-// Byte counts come straight from STORAGE_MASTER_BYTES, so adding a new plan is a one-line
-// change in the enum file plus a name entry here.
+// Storage plans; sizes come from STORAGE_MASTER_BYTES
 const plans: StorageMasterSeed[] = [
     { name: "Bronze Plan", enum: StorageMaster.BRONZE, storage: STORAGE_MASTER_BYTES[StorageMaster.BRONZE], is_active: 1 },
     { name: "Silver Plan", enum: StorageMaster.SILVER, storage: STORAGE_MASTER_BYTES[StorageMaster.SILVER], is_active: 1 },
@@ -25,6 +22,7 @@ const plans: StorageMasterSeed[] = [
 ];
 
 
+/* Inserts each storage plan, or updates it if it already exists. */
 export async function SeedTStorageMaster(): Promise<void> {
     const pool = await ConnectionPool;
     const connection = await pool.getConnection();
@@ -33,7 +31,7 @@ export async function SeedTStorageMaster(): Promise<void> {
         await connection.beginTransaction();
 
         for (const item of plans) {
-            // `enum` is a MySQL reserved word, so it needs to be backticked in every query.
+            // Finds the plan (`enum` is a reserved word, so it needs backticks)
             const [existing] = await connection.execute<any[]>(
                 `SELECT ID
                  FROM T_STORAGE_MASTER

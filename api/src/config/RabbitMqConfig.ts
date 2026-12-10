@@ -2,8 +2,7 @@ import amqplib, { ChannelModel, Channel } from "amqplib";
 import "dotenv/config";
 import { RedisConnection } from "./RedisConfig";
 
-// Single app-wide RabbitMQ connection + channel. Publishers and consumers both reuse these:
-// opening a connection per message is slow and leaks file descriptors.
+// One shared RabbitMQ connection and channel for the whole app
 
 const Host = process.env.RABBITMQ_HOST || "localhost";
 const Port = Number(process.env.RABBITMQ_PORT) || 5672;
@@ -17,6 +16,7 @@ let Connection: ChannelModel | null = null;
 let SharedChannel: Channel | null = null;
 
 
+/* Connects to RabbitMQ and opens the shared channel. */
 export async function InitializeRabbitMq(): Promise<ChannelModel> {
     console.log("=====================================================");
     console.log(" Started :: Connect RabbitMQ\n");
@@ -29,6 +29,7 @@ export async function InitializeRabbitMq(): Promise<ChannelModel> {
             console.error("RabbitMQ Connection Error:", error);
         });
 
+        // Clears the shared connection when it closes
         Connection.on("close", () => {
             console.warn("⚠️  RabbitMQ Connection Closed.");
             Connection = null;
@@ -47,6 +48,7 @@ export async function InitializeRabbitMq(): Promise<ChannelModel> {
 }
 
 
+/* Returns the shared channel; throws if RabbitMQ isn't connected yet. */
 export function GetRabbitMqChannel(): Channel {
     if (SharedChannel === null) {
         throw new Error("RabbitMQ channel is not initialized. Call InitializeRabbitMq() first.");
@@ -56,6 +58,7 @@ export function GetRabbitMqChannel(): Channel {
 }
 
 
+/* Closes the shared channel and connection. */
 export async function CloseRabbitMq(): Promise<void> {
     try {
         if (SharedChannel !== null) {
@@ -73,4 +76,5 @@ export async function CloseRabbitMq(): Promise<void> {
 }
 
 
+// Connects RabbitMQ after Redis is ready
 export const RabbitMqConnection = RedisConnection.then(() => InitializeRabbitMq());

@@ -17,6 +17,7 @@ interface StoragePlanRow extends RowDataPacket {
 }
 
 export class AuthenticationBusiness {
+    /* Checks whether a user with this email already exists. */
     static async IsEmailRegistered(email: string): Promise<boolean> {
         try {
             const pool = await ConnectionPool;
@@ -36,6 +37,7 @@ export class AuthenticationBusiness {
     }
 
 
+    /* Checks whether a user with this phone number already exists. */
     static async IsPhoneRegistered(phone: string): Promise<boolean> {
         try {
             const pool = await ConnectionPool;
@@ -55,6 +57,8 @@ export class AuthenticationBusiness {
     }
 
 
+    /* Creates a new user and gives them the BRONZE storage plan.
+    Both inserts run in one transaction. Returns false if the user insert fails. */
     static async DoRegister(name: string, email: string, phone: string, password: string): Promise<boolean> {
         const pool = await ConnectionPool;
         const connection = await pool.getConnection();
@@ -81,10 +85,7 @@ export class AuthenticationBusiness {
                 return false;
             }
 
-            // Every new sign-up starts on the BRONZE plan. Pull the byte count from the
-            // storage-master row inside the same transaction — that way the quota reflects
-            // whatever the current BRONZE row holds, not whatever the enum default was when
-            // this build shipped. `enum` is a MySQL reserved word, so it needs backticks.
+            // Reads the BRONZE plan size (`enum` is a reserved word, so it needs backticks)
             const [planRows] = await connection.query<StoragePlanRow[]>(
                 `SELECT storage
                  FROM T_STORAGE_MASTER
@@ -99,9 +100,7 @@ export class AuthenticationBusiness {
                 throw new Error(`${StorageMaster.BRONZE} storage plan not found or inactive in T_STORAGE_MASTER.`);
             }
 
-            // Wrapped in the same transaction as the user insert so a failure here can't
-            // leave a user without a quota row. The value is passed through as the DB
-            // returned it (number / string / bigint) — mysql2 accepts any of them for BIGINT.
+            // Creates the user's storage quota row
             await connection.execute(
                 `INSERT INTO T_USER_STORAGE (USER_ID, ALLOWED_STORAGE, USED_STORAGE)
                  VALUES (?, ?, 0)`,
@@ -121,6 +120,8 @@ export class AuthenticationBusiness {
     }
 
 
+    /* Validates email and password, then creates a session in Redis.
+    Returns the login status and, on success, the session id. */
     static async DoLogin(email: string, password: string): Promise<LoginResult> {
         try {
             const pool = await ConnectionPool;
@@ -156,6 +157,7 @@ export class AuthenticationBusiness {
                 return { status: UserStatus.PasswordMismatch };
             }
 
+            // Creates the session: the JWT is stored in Redis under a new session id
             const UUID = uuidv7();
             const SessionId = GetSessionKey(UUID);
 

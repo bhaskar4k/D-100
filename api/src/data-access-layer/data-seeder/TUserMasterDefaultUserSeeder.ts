@@ -3,6 +3,7 @@ import { ConnectionPool } from "../database";
 import { StorageMaster, STORAGE_MASTER_BYTES } from "../../enum/StorageMasterEnum";
 
 
+/* Returns the admin's storage plan from .env, or UNLIMITED if it's missing or invalid. */
 function ResolveAdminStoragePlan(): StorageMaster {
     const raw = (process.env.DEFAULT_ADMIN_STORAGE_PLAN || StorageMaster.UNLIMITED)
         .toString()
@@ -21,9 +22,11 @@ function ResolveAdminStoragePlan(): StorageMaster {
 }
 
 
+/* Creates the default admin user and its storage row if they don't exist. */
 export async function SeedDefaultUserIntoTUserMaster(): Promise<void> {
     const pool = await ConnectionPool;
 
+    // Reads the admin details from .env
     const name = process.env.DEFAULT_ADMIN_NAME || "Admin";
     const email = process.env.DEFAULT_ADMIN_EMAIL || "admin@datarescue.local";
     const phone = process.env.DEFAULT_ADMIN_PHONE || "0000000000";
@@ -38,6 +41,7 @@ export async function SeedDefaultUserIntoTUserMaster(): Promise<void> {
     const plan = ResolveAdminStoragePlan();
     const allowedStorage = STORAGE_MASTER_BYTES[plan];
 
+    // Creates the admin user unless it already exists
     const [existingUsers] = await pool.execute(
         `SELECT ID FROM T_USER_MASTER WHERE EMAIL = ? LIMIT 1`,
         [email]
@@ -62,8 +66,7 @@ export async function SeedDefaultUserIntoTUserMaster(): Promise<void> {
         console.log("✅ Default Admin User Seeded Successfully.");
     }
 
-    // Ensure the admin has a quota row. Idempotent: do nothing if one already exists (so the
-    // plan env var doesn't retroactively overwrite a quota an operator may have adjusted).
+    // Creates the admin's storage row; an existing one is never overwritten
     const [existingStorage] = await pool.execute(
         `SELECT ID FROM T_USER_STORAGE WHERE USER_ID = ? LIMIT 1`,
         [userId]

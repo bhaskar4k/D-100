@@ -11,6 +11,7 @@ const AllowedOrigins = ALLOW_ORIGIN
     .map((origin) => origin.trim());
 
 const Options: CorsOptions = {
+    // Allows requests with no origin or from a listed origin
     origin: (origin, callback) => {
         if (!origin || AllowedOrigins.includes(origin)) {
             callback(null, true);

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_DATASET.sql to create the T_DATASET table. */
 export async function ExecuteTDatasetScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

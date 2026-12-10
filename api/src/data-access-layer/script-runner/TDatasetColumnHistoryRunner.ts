@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_DATASET_COLUMN_HISTORY.sql to create the T_DATASET_COLUMN_HISTORY table. */
 export async function ExecuteTDatasetColumnHistoryScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

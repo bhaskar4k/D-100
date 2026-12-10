@@ -3,11 +3,9 @@ import { ErrorDto } from "../dto/ErrorDto";
 import { HttpStatusCode } from "../enum/HttpStatusCode";
 import { Logger } from "../log/Logger";
 
-// Common entry point for calling the data-polish Python package from anywhere in the API (business,
-// controllers, ...). It knows nothing about requests or responses: it calls Python and returns
-// Python's own output (a SuccessDto/ErrorDto-shaped response) straight away. If Python can't be run
-// at all, the failure is logged and an ErrorDto-shaped response is returned instead of throwing.
+// Use these functions to call Python from anywhere in the api. They never throw
 
+/* Runs a Python call; if Python can't run, logs it and returns an error response instead of throwing. */
 async function Safe<T>(Description: string, Call: () => Promise<PythonResponse<T>>): Promise<PythonResponse<T>> {
     try {
         return await Call();
@@ -21,13 +19,13 @@ async function Safe<T>(Description: string, Call: () => Promise<PythonResponse<T
 }
 
 
-// Calls an @expose'd data-polish function with keyword arguments. TimeoutMs overrides the default
-// PYTHON_TIMEOUT_MS for this single call (pass it for long-running jobs like dataset processing).
+/* Calls a Python function with keyword arguments. TimeoutMs overrides the default timeout. */
 export function RunPython<T = unknown>(FunctionName: string, Kwargs: Record<string, unknown> = {}, TimeoutMs?: number): Promise<PythonResponse<T>> {
     return Safe(`call '${FunctionName}'`, () => CallPython<T>(FunctionName, Kwargs, TimeoutMs));
 }
 
-// Lists the functions the data-polish package exposes.
+
+/* Returns the functions the Python package exposes. */
 export function ListPython(): Promise<PythonResponse<string[]>> {
     return Safe("list functions", async () => ({
         success: true,
