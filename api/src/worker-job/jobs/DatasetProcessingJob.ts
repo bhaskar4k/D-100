@@ -17,13 +17,8 @@ const MaxParallelProcessing = Math.max(1, Number(process.env.DATASET_PROCESSING_
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
 
 
-// Caps how many datasets process concurrently across ticks.
 const ProcessingSemaphore = new Semaphore(MaxParallelProcessing);
 
-
-// Live counter of how many ProcessDataset calls are in-flight. Incremented when the handler
-// starts, decremented in its finally. Exposed to QueueRegistry so the Processing dashboard can
-// show "N of M processing" for this queue.
 let ActiveJobCount = 0;
 
 QueueRegistry.Register({
@@ -34,6 +29,8 @@ QueueRegistry.Register({
 });
 
 
+
+/* Updates dataset processing as failed */
 async function MarkFailed(DatasetId: number): Promise<void> {
     const pool = await ConnectionPool;
 
@@ -48,12 +45,8 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 }
 
 
-// Writes rowCount + columnInfo to the DB, flips the dataset to PROCESSED, and bumps the
-// owner's used_storage by the ingested (parquet) file size. Done in one transaction so a
-// partial failure never leaves half the columns inserted with the dataset still looking
-// processed, or the dataset flipped while the quota delta is missing. The raw-file size was
-// already accounted for in used_storage at upload-initiate time, so this adds only the
-// parquet mirror on top of it.
+/* Updates the dataset with the metadata and marks it as processed. 
+Also updates the user's quota if a valid ingested file size is provided. */
 async function PersistMetadata(
     DatasetId: number,
     UserId: number,
@@ -133,6 +126,7 @@ async function PersistMetadata(
 }
 
 
+/* Caller function from DatasetProcessingJob that handles the processing of a dataset */
 async function ProcessDataset(DatasetId: number): Promise<void> {
     try {
         const pool = await ConnectionPool;
@@ -201,12 +195,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
 }
 
 
-// Called by the worker-job scheduler. Pulls messages from the RabbitMQ queue and launches each
-// one as a background task, capped at MaxParallelProcessing by the module-level semaphore. The
-// loop blocks on Acquire when every slot is in use, so a new message only leaves the queue once
-// a running job frees a slot. The outer WorkerJob guards against overlapping ticks, so the next
-// tick cannot start until this one returns -- which happens as soon as the queue is drained,
-// leaving the launched jobs to finish on their own.
+/* Job tick function that is called by the worker to process datasets in the queue. */
 export async function DatasetProcessingTick(): Promise<void> {
     const channel = GetRabbitMqChannel();
     await channel.assertQueue(DatasetProcessingQueue, { durable: true });
