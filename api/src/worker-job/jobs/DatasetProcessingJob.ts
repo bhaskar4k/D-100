@@ -10,6 +10,8 @@ import { SafeGetFileSize } from "../../util/FileUtil";
 import { QueueRegistry } from "../QueueRegistry";
 import { Semaphore } from "../../entity/Semaphore";
 import { DatasetRowForProcessing, DatafileMetadata } from "../../entity/DatasetEntity";
+import { DatasetActionType } from "../../enum/DatasetActionType";
+import { DatasetBusiness } from "../../business/DatasetBusiness";
 
 
 const ProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_MS) || 30 * 60 * 1000;
@@ -30,18 +32,69 @@ QueueRegistry.Register({
 
 
 
+/* Updates dataset processing as started */
+async function MarkStarted(DatasetId: number): Promise<void> {
+    const pool = await ConnectionPool;
+    const connection = await pool.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        await connection.execute(
+            `UPDATE T_DATASET
+             SET processing_status = ?, processing_initiated_on = NOW(3)
+             WHERE id = ?`,
+            [DatasetProcessingStatus.PROCESSING, DatasetId]
+        );
+
+        await DatasetBusiness.InsertIntoDatasetHistory(
+            connection,
+            DatasetId,
+            DatasetActionType.DATASET_PROCESSING_STARTED,
+            "Processing has been started."
+        );
+
+        await connection.commit();
+    } catch (error) {
+        try { await connection.rollback(); } catch { /* ignore */ }
+        throw error;
+    } finally {
+        connection.release();
+    }
+}
+
+
 /* Updates dataset processing as failed */
 async function MarkFailed(DatasetId: number): Promise<void> {
     const pool = await ConnectionPool;
+    const connection = await pool.getConnection();
 
-    await pool.execute(
-        `UPDATE T_DATASET
-         SET processing_status = ?,
-             processing_completed_on = NOW(3),
-             processing_time = TIMESTAMPDIFF(MICROSECOND, processing_initiated_on, NOW(3)) DIV 1000
-         WHERE id = ?`,
-        [DatasetProcessingStatus.FAILED, DatasetId]
-    );
+    try {
+        await connection.beginTransaction();
+
+        await connection.execute(
+            `UPDATE T_DATASET
+             SET processing_status = ?,
+                 processing_completed_on = NOW(3),
+                 processing_time = TIMESTAMPDIFF(MICROSECOND, processing_initiated_on, NOW(3)) DIV 1000
+             WHERE id = ?`,
+            [DatasetProcessingStatus.FAILED, DatasetId]
+        );
+
+        await DatasetBusiness.InsertIntoDatasetHistory(
+            connection,
+            DatasetId,
+            DatasetActionType.DATASET_PROCESSING_FAILED,
+            "Processing has been failed."
+        );
+
+        await connection.commit();
+    } catch (error) {
+        try { await connection.rollback(); } catch { /* ignore */ }
+        throw error;
+    } finally {
+        connection.release();
+    }
 }
 
 
@@ -116,6 +169,13 @@ async function PersistMetadata(
             }
         }
 
+        await DatasetBusiness.InsertIntoDatasetHistory(
+            connection,
+            DatasetId,
+            DatasetActionType.DATASET_PROCESSING_COMPLETED,
+            "Dataset has been processed."
+        );
+
         await connection.commit();
     } catch (error) {
         await connection.rollback();
@@ -143,12 +203,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
 
         const dataset = rows[0];
 
-        await pool.execute(
-            `UPDATE T_DATASET
-             SET processing_status = ?, processing_initiated_on = NOW(3)
-             WHERE id = ?`,
-            [DatasetProcessingStatus.PROCESSING, DatasetId]
-        );
+        await MarkStarted(DatasetId);
 
         const sourcePath = BuildRawFilePath(dataset.dataset_uid, dataset.extension);
         const targetPath = BuildIngestFilePath(dataset.dataset_uid);
