@@ -7,6 +7,7 @@ import { ExecuteTLogScript } from "./TLogRunner";
 import { ExecuteTMissingValueReplacementStrategyScript } from "./TMissingValueReplacementStrategyRunner";
 import { ExecuteTDatasetColumnHistoryScript } from "./TDatasetColumnHistoryRunner";
 import { ExecuteTDatasetHistoryScript } from "./TDatasetHistoryRunner";
+import { ExecuteTDatasetVersionScript } from "./TDatasetVersionRunner";
 import { ExecuteTStorageMasterScript } from "./TStorageMasterRunner";
 import { ExecuteTUserStorageScript } from "./TUserStorageRunner";
 
@@ -24,6 +25,7 @@ export async function CreateTables(): Promise<void> {
     await ExecuteTMissingValueReplacementStrategyScript();
     await ExecuteTDatasetHistoryScript();
     await ExecuteTDatasetColumnHistoryScript();
+    await ExecuteTDatasetVersionScript();
     await ExecuteTStorageMasterScript();
     await ExecuteTUserStorageScript();
 
