@@ -9,32 +9,12 @@ import { BuildRawFilePath, BuildIngestFilePath } from "../../util/DatasetUtil";
 import { SafeGetFileSize } from "../../util/FileUtil";
 import { QueueRegistry } from "../QueueRegistry";
 import { Semaphore } from "../../entity/Semaphore";
+import { DatasetRowForProcessing, DatafileMetadata } from "../../entity/DatasetEntity";
 
 
 const ProcessingTimeoutMs = Number(process.env.DATASET_PROCESSING_TIMEOUT_MS) || 30 * 60 * 1000;
 const MaxParallelProcessing = Math.max(1, Number(process.env.DATASET_PROCESSING_MAX_PARALLEL) || 5);
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
-
-
-interface DatasetRow extends RowDataPacket {
-    id: number;
-    dataset_uid: string;
-    extension: string;
-    created_by: number;
-}
-
-interface ColumnMetadata {
-    name: string;
-    type: number;
-    nullable: boolean;
-    uniqueCount: number;
-    nullValueCount: number;
-}
-
-interface FileMetadata {
-    rowCount: number;
-    columnInfo: ColumnMetadata[];
-}
 
 
 // Caps how many datasets process concurrently across ticks.
@@ -78,7 +58,7 @@ async function PersistMetadata(
     DatasetId: number,
     UserId: number,
     IngestedFileSize: number | null,
-    Metadata: FileMetadata
+    Metadata: DatafileMetadata
 ): Promise<void> {
     const pool = await ConnectionPool;
     const connection = await pool.getConnection();
@@ -157,7 +137,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
     try {
         const pool = await ConnectionPool;
 
-        const [rows] = await pool.query<DatasetRow[]>(
+        const [rows] = await pool.query<DatasetRowForProcessing[]>(
             `SELECT id, dataset_uid, extension, created_by FROM T_DATASET WHERE id = ? LIMIT 1`,
             [DatasetId]
         );
@@ -179,7 +159,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
         const sourcePath = BuildRawFilePath(dataset.dataset_uid, dataset.extension);
         const targetPath = BuildIngestFilePath(dataset.dataset_uid);
 
-        const metadataResponse = await RunPython<FileMetadata>(
+        const metadataResponse = await RunPython<DatafileMetadata>(
             "GetFileMetadata",
             { FilePath: sourcePath },
             ProcessingTimeoutMs

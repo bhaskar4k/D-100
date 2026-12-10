@@ -41,6 +41,14 @@ export interface DatasetCountRow extends RowDataPacket {
     total: number;
 }
 
+export interface DatasetRowForProcessing extends RowDataPacket {
+    id: number;
+    dataset_uid: string;
+    extension: string;
+    created_by: number;
+}
+
+
 export interface DatafileMetadata {
     rowCount: number;
     columnInfo: DatafileColumnMetadata[];
