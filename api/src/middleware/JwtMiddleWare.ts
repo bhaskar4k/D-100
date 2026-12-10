@@ -17,6 +17,7 @@ declare global {
     }
 }
 
+/* Sends a 401 response with the given message. */
 function Unauthorized(res: Response, message: string): void {
     res.status(HttpStatusCode.UNAUTHORIZED).json(new ErrorDto(false, message, HttpStatusCode.UNAUTHORIZED));
 }
@@ -25,7 +26,10 @@ const GuestUser: UserData = { auth: false, id: 0 };
 
 type ResolveResult = { user: UserData } | { error: string };
 
+/* Reads the session id from the Bearer header, loads its JWT from Redis and verifies it.
+   Returns the user, or an error message. */
 async function ResolveUser(req: Request): Promise<ResolveResult> {
+    // Reads the session id (a UUID v7) from the Authorization header
     const header = req.headers.authorization;
     const SessionUuid = header?.startsWith("Bearer ") ? header.slice(7).trim() : "";
 
@@ -33,12 +37,14 @@ async function ResolveUser(req: Request): Promise<ResolveResult> {
         return { error: "Invalid session." };
     }
 
+    // Loads the session's JWT from Redis
     const JwtToken = await RedisCaching.Get(GetSessionKey(SessionUuid));
 
     if (!JwtToken) {
         return { error: "Session expired or not found." };
     }
 
+    // Verifies the JWT and reads the user id from it
     let payload: jwt.JwtPayload;
     try {
         payload = jwt.verify(JwtToken, JwtSecret) as jwt.JwtPayload;
@@ -54,6 +60,7 @@ async function ResolveUser(req: Request): Promise<ResolveResult> {
     };
 }
 
+/* Logs the error and sends a 500 response. */
 function ServerError(res: Response, error: unknown): void {
     void Logger.Error("JwtMiddleWare Error", error);
 
@@ -63,7 +70,7 @@ function ServerError(res: Response, error: unknown): void {
 }
 
 
-// Rejects the request with 401 unless it carries a valid session.
+/* Rejects the request with 401 unless it has a valid session. */
 export async function JwtMiddleWare(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const result = await ResolveUser(req);
@@ -81,7 +88,7 @@ export async function JwtMiddleWare(req: Request, res: Response, next: NextFunct
 }
 
 
-// Lets the request through either way; req.UserData.auth tells whether the session was valid.
+/* Always lets the request through; req.UserData.auth says whether the session was valid. */
 export async function OptionalJwtMiddleWare(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
         const result = await ResolveUser(req);

@@ -1,6 +1,4 @@
-// Registry of every RabbitMQ queue the worker-job layer manages. Each job registers its queue
-// descriptor at module load so the Processing dashboard can list queues (and their live
-// in-flight counts) without hard-coding each one.
+// A RabbitMQ queue shown on the Processing page
 export interface QueueDescriptor {
     DisplayName: string;
     QueueName: string;
@@ -8,15 +6,16 @@ export interface QueueDescriptor {
     GetProcessingCount: () => number;
 }
 
+// List of queues; each job registers its queue when its file loads
 export class QueueRegistry {
     private static readonly Queues: QueueDescriptor[] = [];
 
+    /* Adds a queue, or replaces it if one with the same name is already registered. */
     static Register(Descriptor: QueueDescriptor): void {
         const existingIndex = QueueRegistry.Queues.findIndex((Q) => Q.QueueName === Descriptor.QueueName);
 
         if (existingIndex >= 0) {
-            // Hot reload safety: replace so a stale closure (e.g. from a reloaded module) is
-            // not left pointing at an old counter.
+            // Replaces the old entry (e.g. after a module reload)
             QueueRegistry.Queues[existingIndex] = Descriptor;
             return;
         }
@@ -24,6 +23,7 @@ export class QueueRegistry {
         QueueRegistry.Queues.push(Descriptor);
     }
 
+    /* Returns all registered queues. */
     static GetAll(): readonly QueueDescriptor[] {
         return QueueRegistry.Queues;
     }

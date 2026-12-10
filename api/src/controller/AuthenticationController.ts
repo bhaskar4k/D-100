@@ -8,10 +8,12 @@ import { UserStatus } from "../enum/UserEnum";
 
 
 export class AuthenticationController {
+    /* Registers a new user after checking required fields and duplicate email/phone. */
     static async Register(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("Register -> Called", req.UserData?.id);
 
+            // Checks required fields
             const { name, email, phone, password } = req.body;
 
             if (!name) {
@@ -38,7 +40,7 @@ export class AuthenticationController {
             const normalizedEmail = email.trim().toLowerCase();
             const normalizedPhone = phone.trim();
 
-            // Check for duplication.
+            // Rejects an email or phone that is already registered
             if (await AuthenticationBusiness.IsEmailRegistered(normalizedEmail)) {
                 res.status(HttpStatusCode.OK).json(new ErrorDto(false, "Email is already registered.", HttpStatusCode.BAD_REQUEST));
                 return;
@@ -64,6 +66,7 @@ export class AuthenticationController {
     }
 
 
+    /* Logs a user in and returns a session id. */
     static async Login(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("Login -> Called", req.UserData?.id);

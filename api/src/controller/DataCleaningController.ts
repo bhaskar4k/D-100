@@ -7,6 +7,7 @@ import { Logger } from "../log/Logger";
 import { HandleMissingValueRequest } from "../entity/DataCleaningEntity";
 
 export class DataCleaningController {
+    /* Returns the available missing-value replacement strategies. */
     static async GetMissingValueReplacementStrategies(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("GetMissingValueReplacementStrategies -> Called", req.UserData?.id);
@@ -25,6 +26,7 @@ export class DataCleaningController {
         }
     }
 
+    /* Queues a missing-value handling job for a dataset column. */
     static async HandleMissingValue(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("HandleMissingValue -> Called", req.UserData?.id);

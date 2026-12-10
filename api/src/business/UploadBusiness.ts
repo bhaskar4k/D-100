@@ -18,14 +18,17 @@ export const ChunkSize = (Number(process.env.UPLOAD_CHUNK_SIZE_MB) || 8) * 1024 
 const UploadSessionTtlSeconds = Number(process.env.UPLOAD_SESSION_TTL_SECONDS) || 24 * 60 * 60;
 
 
+/* Returns the Redis key of an upload session. */
 function SessionKey(UploadId: string): string {
     return `UPLOAD-${UploadId}`;
 }
 
+/* Returns the Redis key of the set of received chunk numbers. */
 function ChunksKey(UploadId: string): string {
     return `UPLOAD-${UploadId}-CHUNKS`;
 }
 
+/* Returns the upload session from Redis if it exists and belongs to the user; otherwise null. */
 async function GetSession(UploadId: string, UserId: string): Promise<UploadSession | null> {
     if (!IsValidUuid(UploadId)) {
         return null;
@@ -44,15 +47,14 @@ async function GetSession(UploadId: string, UserId: string): Promise<UploadSessi
 
 
 export class UploadBusiness {
+    /* Starts a chunked upload: creates the dataset row, charges the user's quota,
+       creates an empty file of the full size and stores the upload session in Redis. */
     static async DoInitiate(UserId: string, FileName: string, FileSize: number): Promise<UploadInitiateResult | null> {
         const extension = path.extname(FileName).toLowerCase();
         const uploadId = uuidv7();
         const totalChunks = Math.ceil(FileSize / ChunkSize);
 
-        // T_DATASET insert + T_USER_STORAGE quota bump happen together so the pending row
-        // and the quota delta can never drift. Downstream fs setup and Redis writes remain
-        // outside the transaction — the same as before this change, so their failure modes
-        // are unchanged (an orphan row that a later sweep can tidy).
+        // Dataset row, quota update and history row are saved in one transaction
         const pool = await ConnectionPool;
         const connection = await pool.getConnection();
 
@@ -74,8 +76,7 @@ export class UploadBusiness {
             );
 
             if (quotaResult.affectedRows === 0) {
-                // No quota row means registration never set one up. Don't fail the upload
-                // over it — just surface it so an operator can backfill the row.
+                // Missing quota row: logs it and continues the upload
                 await Logger.Info(`User ${UserId} has no T_USER_STORAGE row; used_storage not updated.`, UserId);
             }
 
@@ -96,6 +97,7 @@ export class UploadBusiness {
             connection.release();
         }
 
+        // Creates an empty file of the full size so chunks can be written at any offset
         const filePath = BuildRawFilePath(uploadId, extension);
         await fs.mkdir(path.dirname(filePath), { recursive: true });
 
@@ -106,6 +108,7 @@ export class UploadBusiness {
             await handle.close();
         }
 
+        // Saves the upload session in Redis
         const session: UploadSession = { userId: UserId, extension, fileSize: FileSize, chunkSize: ChunkSize, totalChunks };
 
         await RedisCaching.Add(SessionKey(uploadId), JSON.stringify(session), UploadSessionTtlSeconds);
@@ -116,7 +119,8 @@ export class UploadBusiness {
     }
 
 
-    // Returns an error message, or null when the chunk was written.
+    /* Writes one chunk into the file at its offset and records it as received.
+       Returns an error message, or null when the chunk was written. */
     static async DoUploadChunk(UserId: string, UploadId: string, Index: number, Data: Buffer): Promise<string | null> {
         const session = await GetSession(UploadId, UserId);
 
@@ -128,6 +132,7 @@ export class UploadBusiness {
             return "Invalid chunk index.";
         }
 
+        // Checks the chunk size (the last chunk may be smaller)
         const offset = Index * session.chunkSize;
         const expectedLength = Math.min(session.chunkSize, session.fileSize - offset);
 
@@ -144,6 +149,7 @@ export class UploadBusiness {
 
         await RedisCaching.AddToSet(ChunksKey(UploadId), String(Index), UploadSessionTtlSeconds);
 
+        // Moves the dataset from INIT to UPLOADING on the first chunk
         const pool = await ConnectionPool;
         await pool.execute(
             `UPDATE T_DATASET SET status = ? WHERE dataset_uid = ? AND status = ?`,
@@ -154,7 +160,8 @@ export class UploadBusiness {
     }
 
 
-    // Returns an error message, or null when the upload is complete.
+    /* Finishes an upload once every chunk has arrived and the file size matches.
+       Returns an error message, or null when the upload is complete. */
     static async DoComplete(UserId: string, UploadId: string): Promise<string | null> {
         const session = await GetSession(UploadId, UserId);
 
@@ -162,6 +169,7 @@ export class UploadBusiness {
             return "Upload session not found or expired.";
         }
 
+        // Checks that all chunks arrived and the file size matches
         const received = await RedisCaching.CountSet(ChunksKey(UploadId));
 
         if (received !== session.totalChunks) {
@@ -180,6 +188,7 @@ export class UploadBusiness {
         try {
             await connection.beginTransaction();
 
+            // Marks the upload as completed
             const [updateResult] = await connection.execute<ResultSetHeader>(
                 `UPDATE T_DATASET
                  SET status = ?,
@@ -194,6 +203,7 @@ export class UploadBusiness {
                 return "Dataset not found.";
             }
 
+            // Looks up the dataset id for the history row
             const [ownerRows] = await connection.query<DatasetOwnerIdRow[]>(
                 `SELECT id, created_by, is_active
                  FROM T_DATASET
@@ -223,6 +233,7 @@ export class UploadBusiness {
             connection.release();
         }
 
+        // Removes the upload session from Redis
         await RedisCaching.Delete([SessionKey(UploadId), ChunksKey(UploadId)]);
 
         await Logger.Info(`Upload completed: ${UploadId} (${session.fileSize} bytes).`, UserId);

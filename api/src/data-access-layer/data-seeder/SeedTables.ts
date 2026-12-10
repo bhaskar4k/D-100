@@ -3,6 +3,7 @@ import { SeedDefaultUserIntoTUserMaster } from "./TUserMasterDefaultUserSeeder";
 import { SeedTMissingValueReplacementStrategy } from "./TMissingValueReplacementStrategySeeder";
 import { SeedTStorageMaster } from "./TStorageMasterSeeder";
 
+/* Fills the master tables and the default admin user. */
 export async function SeedTables(): Promise<void> {
     console.log("=====================================================");
     console.log(" Started :: Seeding Tables\n");

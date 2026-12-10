@@ -11,12 +11,12 @@ interface PasswordRow extends RowDataPacket {
 }
 
 
-// Minimum length mirrors the register form's Validators.minLength(8). Kept here so the
-// business layer refuses weak passwords even if a caller bypasses the UI.
+// Same minimum as the register form
 const MinPasswordLength = 8;
 const MaxPasswordLength = 255;
 
 
+/* Converts a date value to an ISO string, or null if it's missing or invalid. */
 function ToIsoString(value: string | Date | null): string | null {
     if (value === null || value === undefined) return null;
     const date = value instanceof Date ? value : new Date(value);
@@ -25,9 +25,7 @@ function ToIsoString(value: string | Date | null): string | null {
 
 
 export class UserProfileBusiness {
-    // Returns the authenticated user's profile from T_USER_MASTER. The password column is
-    // never selected, let alone returned. The user id isn't in the response either — the JWT
-    // on every request identifies the caller, so the client doesn't need it.
+    /* Returns the user's profile. The password is never read or returned. */
     static async DoGetUserProfile(UserId: number): Promise<UserProfileDetailsResponse | null> {
         const pool = await ConnectionPool;
 
@@ -63,16 +61,14 @@ export class UserProfileBusiness {
     }
 
 
-    // Changes the signed-in user's password after verifying the current one. Returns an error
-    // string that the controller forwards as a 400-style response, or null on success.
-    // Passwords are stored in T_USER_MASTER as-is (see AuthenticationBusiness.DoLogin, which
-    // compares with `===`) — we match that convention here rather than quietly introducing a
-    // one-sided hash.
+    /* Changes the user's password after checking the current one.
+       Returns an error message, or null on success. */
     static async DoChangePassword(
         UserId: number,
         CurrentPassword: string,
         NewPassword: string
     ): Promise<string | null> {
+        // Validates the new password
         if (!CurrentPassword) {
             return "Current password is required.";
         }
@@ -105,8 +101,7 @@ export class UserProfileBusiness {
 
         const user = rows[0];
 
-        // Defensive: the JWT guard should already have blocked deleted/inactive users from
-        // reaching this call, but the DB is the source of truth so we check again.
+        // Rejects deleted or inactive accounts
         if (user.deleted === TrueFalse.True) {
             return "Account is deleted.";
         }

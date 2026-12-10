@@ -13,9 +13,7 @@ export interface DatasetHistoryRow extends RowDataPacket {
     created_on: Date | string;
 }
 
-// Response shape for a MISSING_VALUE_HANDLING history row. The strategy now lives on
-// `extra_data` (not inside the column-state snapshot) and is additionally resolved to a
-// human-readable name against the strategy master.
+// One missing-value handling history item as returned to the client
 export interface MissingValueHandlingHistoryItem {
     id: number;
     actionType: string;

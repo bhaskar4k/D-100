@@ -7,6 +7,7 @@ import { Logger } from "../log/Logger";
 
 
 export class UserStorageController {
+    /* Returns the user's storage usage and plan. */
     static async GetDetails(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("UserStorage.GetDetails -> Called", req.UserData?.id);

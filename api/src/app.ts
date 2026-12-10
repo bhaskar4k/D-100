@@ -33,6 +33,7 @@ app.use("/Api/UserStorage", UserStorageRouter);
 app.use("/Api/UserProfile", UserProfileRouter);
 
 
+// Health check: confirms the API can reach the database
 app.get("/api/health", async (_req, res) => {
     try {
         const DB = await ConnectionPool;

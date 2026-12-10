@@ -8,6 +8,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const API_SERVER_URL = process.env.API_SERVER_URL || "http://localhost";
 
 
+/* Sets up the infrastructure and starts the API server. Exits if startup fails. */
 async function StartApiServer(): Promise<void> {
     try {
         await InitializeApiInfrastructure();

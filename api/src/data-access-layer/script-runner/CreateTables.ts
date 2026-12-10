@@ -10,6 +10,7 @@ import { ExecuteTDatasetHistoryScript } from "./TDatasetHistoryRunner";
 import { ExecuteTStorageMasterScript } from "./TStorageMasterRunner";
 import { ExecuteTUserStorageScript } from "./TUserStorageRunner";
 
+/* Creates every table that doesn't exist yet. */
 export async function CreateTables(): Promise<void> {
     console.log("=====================================================");
     console.log(" Started :: Creating Tables\n");

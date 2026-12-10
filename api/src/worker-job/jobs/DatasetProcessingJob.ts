@@ -19,10 +19,13 @@ const MaxParallelProcessing = Math.max(1, Number(process.env.DATASET_PROCESSING_
 const DatasetProcessingQueue = process.env.RABBITMQ_DATASET_PROCESSING_QUEUE_NAME || "DATASET_PROCESSING";
 
 
+// Limits how many datasets are processed at the same time
 const ProcessingSemaphore = new Semaphore(MaxParallelProcessing);
 
+// Number of datasets being processed right now
 let ActiveJobCount = 0;
 
+// Shows this queue on the Processing page
 QueueRegistry.Register({
     DisplayName: "Dataset Processing",
     QueueName: DatasetProcessingQueue,
@@ -32,7 +35,7 @@ QueueRegistry.Register({
 
 
 
-/* Updates dataset processing as started */
+/* Marks the dataset as PROCESSING and adds a history row in one transaction. */
 async function MarkStarted(DatasetId: number): Promise<void> {
     const pool = await ConnectionPool;
     const connection = await pool.getConnection();
@@ -64,7 +67,7 @@ async function MarkStarted(DatasetId: number): Promise<void> {
 }
 
 
-/* Updates dataset processing as failed */
+/* Marks the dataset as FAILED and adds a history row in one transaction. */
 async function MarkFailed(DatasetId: number): Promise<void> {
     const pool = await ConnectionPool;
     const connection = await pool.getConnection();
@@ -98,8 +101,8 @@ async function MarkFailed(DatasetId: number): Promise<void> {
 }
 
 
-/* Updates the dataset with the metadata and marks it as processed. 
-Also updates the user's quota if a valid ingested file size is provided. */
+/* Saves the columns and row count, marks the dataset PROCESSED, adds the parquet size
+   to the user's used storage and adds a history row, all in one transaction. */
 async function PersistMetadata(
     DatasetId: number,
     UserId: number,
@@ -112,9 +115,10 @@ async function PersistMetadata(
     try {
         await connection.beginTransaction();
 
-        // Clear any columns from an earlier run so a reprocess doesn't leave duplicates behind.
+        // Removes columns from an earlier run so a reprocess doesn't duplicate them
         await connection.execute(`DELETE FROM T_COLUMN WHERE dataset_id = ?`, [DatasetId]);
 
+        // Inserts all columns in one query
         if (Metadata.columnInfo.length > 0) {
             const placeholders = Metadata.columnInfo.map(() => "(?, ?, ?, ?, ?, ?)").join(", ");
             const values: unknown[] = [];
@@ -136,6 +140,7 @@ async function PersistMetadata(
             );
         }
 
+        // Marks the dataset PROCESSED with its row count and timings
         await connection.execute(
             `UPDATE T_DATASET
              SET row_count = ?,
@@ -147,10 +152,7 @@ async function PersistMetadata(
             [Metadata.rowCount, TrueFalse.True, DatasetProcessingStatus.PROCESSED, DatasetId]
         );
 
-        // Skip the quota bump when Python couldn't report a parquet size (null) or returned 0
-        // — nothing meaningful to charge against the user. MySQL does the BIGINT addition
-        // server-side so a number parameter is fine here (a single parquet is well inside
-        // Number.MAX_SAFE_INTEGER).
+        // Adds the parquet size to the user's used storage (skipped if the size is unknown or 0)
         if (IngestedFileSize !== null && IngestedFileSize > 0) {
             const [quotaResult] = await connection.execute<ResultSetHeader>(
                 `UPDATE T_USER_STORAGE
@@ -160,8 +162,7 @@ async function PersistMetadata(
             );
 
             if (quotaResult.affectedRows === 0) {
-                // No quota row means registration never set one up. Don't fail processing
-                // over it — just surface it so an operator can backfill the row.
+                // Missing quota row: logs it and continues
                 await Logger.Info(
                     `User ${UserId} has no T_USER_STORAGE row; ingested size not added to used_storage.`,
                     String(UserId)
@@ -186,10 +187,13 @@ async function PersistMetadata(
 }
 
 
-/* Caller function from DatasetProcessingJob that handles the processing of a dataset */
+/* Processes one dataset: reads its metadata, converts it to parquet and saves the results.
+   On any error the dataset is marked FAILED. */
 async function ProcessDataset(DatasetId: number): Promise<void> {
     try {
         const pool = await ConnectionPool;
+
+        // Loads the dataset row
 
         const [rows] = await pool.query<DatasetRowForProcessing[]>(
             `SELECT id, dataset_uid, extension, created_by FROM T_DATASET WHERE id = ? LIMIT 1`,
@@ -208,6 +212,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
         const sourcePath = BuildRawFilePath(dataset.dataset_uid, dataset.extension);
         const targetPath = BuildIngestFilePath(dataset.dataset_uid);
 
+        // Reads column metadata from the raw file
         const metadataResponse = await RunPython<DatafileMetadata>(
             "GetFileMetadata",
             { FilePath: sourcePath },
@@ -218,6 +223,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
             throw new Error(`Python returned error (GetFileMetadata): ${metadataResponse.message}`);
         }
 
+        // Converts the raw file to parquet
         const conversionResponse = await RunPython<boolean>(
             "ConvertToParquet",
             { SourcePath: sourcePath, TargetPath: targetPath },
@@ -228,9 +234,7 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
             throw new Error(`Python returned error (ConvertToParquet): ${conversionResponse.message}`);
         }
 
-        // Stat the parquet after conversion so the quota bump reflects the actual bytes on
-        // disk. Best-effort via SafeGetFileSize: on failure it logs and hands back null, and
-        // PersistMetadata then skips the quota update instead of failing processing.
+        // Reads the parquet size (null skips the quota update)
         const ingestedFileSize = await SafeGetFileSize(targetPath, `Dataset ${DatasetId} ingested parquet`);
 
         await PersistMetadata(
@@ -250,7 +254,8 @@ async function ProcessDataset(DatasetId: number): Promise<void> {
 }
 
 
-/* Job tick function that is called by the worker to process datasets in the queue. */
+/* Called on every worker tick. Takes messages from the queue while slots are free
+   and processes each dataset in the background. */
 export async function DatasetProcessingTick(): Promise<void> {
     const channel = GetRabbitMqChannel();
     await channel.assertQueue(DatasetProcessingQueue, { durable: true });
@@ -260,6 +265,7 @@ export async function DatasetProcessingTick(): Promise<void> {
 
         const message = await channel.get(DatasetProcessingQueue, { noAck: false });
 
+        // Stops when the queue is empty
         if (message === false) {
             ProcessingSemaphore.Release();
             break;
@@ -267,6 +273,7 @@ export async function DatasetProcessingTick(): Promise<void> {
 
         ActiveJobCount += 1;
 
+        // Processes the dataset without blocking the loop
         void (async () => {
             try {
                 const payload = JSON.parse(message.content.toString()) as { datasetId?: number };
@@ -282,9 +289,7 @@ export async function DatasetProcessingTick(): Promise<void> {
                 channel.ack(message);
             } catch (error) {
                 await Logger.Error("DatasetProcessing: tick error.", error);
-                // Discard rather than requeue so a poisoned message cannot loop forever; the
-                // dataset row is already flipped to FAILED by MarkFailed in ProcessDataset's
-                // inner catch.
+                // Drops the message instead of requeueing, so a bad message can't loop forever
                 channel.nack(message, false, false);
             } finally {
                 ActiveJobCount -= 1;

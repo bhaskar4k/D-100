@@ -7,6 +7,7 @@ import { DatasetColumnActionType } from "../enum/DatasetActionType";
 import { Logger } from "../log/Logger";
 
 export class DatasetHistoryController {
+    /* Returns a dataset's column history for the given action type. */
     static async GetColumnHistory(req: Request, res: Response): Promise<void> {
         try {
             await Logger.Info("DatasetHistory.GetColumnHistory -> Called", req.UserData?.id);
@@ -15,9 +16,7 @@ export class DatasetHistoryController {
             const actionType = String(req.query?.actionType ?? "").trim();
             const userId = Number(req.UserData!.id);
 
-            // Dispatch to the action-specific business method. Each action's response shape
-            // can diverge (e.g. missing-value lifts replacement_strategy_name out of state),
-            // so the business layer is specialized rather than generic.
+            // Calls the business method for the action type (each returns its own shape)
             let result: unknown[] | string;
 
             switch (actionType) {

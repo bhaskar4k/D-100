@@ -17,11 +17,8 @@ import { Status } from "../enum/CommonEnum";
 
 
 export class DatasetHistoryBusiness {
-    // Returns MISSING_VALUE_HANDLING history rows for a dataset the caller owns. The row's
-    // previous/current serialized state matches `ColumnStateEntity` and the
-    // `extra_data` matches `MissingValueHandlingExtraData`. This method lifts
-    // `replacement_strategy` out of extra_data, resolves it to its human-readable name from
-    // the strategy master, and normalizes the column-state datatype id to its enum name.
+    /* Returns the missing-value handling history of a dataset the user owns.
+       Adds the strategy's display name and converts datatype ids to names. */
     static async DoGetMissingValueHandlingColumnHistory(
         UserId: number,
         DatasetUid: string
@@ -34,9 +31,7 @@ export class DatasetHistoryBusiness {
 
         const pool = await ConnectionPool;
 
-        // Left join against T_COLUMN so the UI gets a human-readable column name without
-        // another round-trip. The join is left-joined because a column may have been deleted
-        // after a history row was written, and we still want to show the old action.
+        // Reads history rows with the column name (LEFT JOIN keeps rows of deleted columns)
         const [rows] = await pool.query<DatasetHistoryRow[]>(
             `SELECT h.id,
                     h.dataset_id,
@@ -56,7 +51,7 @@ export class DatasetHistoryBusiness {
             [datasetId, DatasetColumnActionType.MISSING_VALUE_HANDLING]
         );
 
-        // First pass: parse each row's JSON once and pull the strategy enum off extra_data.
+        // Parses each row's JSON and pulls the strategy enum from extra_data
         const parsedRows = rows.map(row => {
             const previousState = SafeJsonParse<ColumnStateEntity>(row.previous_state);
             const currentState = SafeJsonParse<ColumnStateEntity>(row.current_state);
@@ -73,8 +68,7 @@ export class DatasetHistoryBusiness {
             )
         );
 
-        // Resolve every strategy enum we need in one go. If a strategy was deactivated we
-        // still want its name, so this ignores is_active.
+        // Looks up all strategy names in one query (inactive strategies included)
         const strategyNameByEnum = new Map<string, string>();
         if (strategyEnums.length > 0) {
             const placeholders = strategyEnums.map(() => "?").join(", ");
@@ -96,8 +90,7 @@ export class DatasetHistoryBusiness {
             previousState: NormalizeColumnState(previousState),
             currentState: NormalizeColumnState(currentState),
             extraData: StripReplacementStrategyFromExtraData(extraData),
-            // Falls back to the enum string if the strategy row has been deleted — better to
-            // show "MEAN" than nothing in that corner case.
+            // Falls back to the enum value if the strategy row is gone
             replacement_strategy_name: strategyEnum
                 ? (strategyNameByEnum.get(strategyEnum) ?? strategyEnum)
                 : null,

@@ -2,9 +2,8 @@ import { DataType } from "../../enum/DataType";
 import { ColumnStateEntity, NormalizedColumnStateEntity } from "../../entity/audit/Common";
 
 
-// Returns a copy of the column state with `datatype` resolved from its numeric DataType id
-// to its enum name (e.g. 1 -> "Integer"). The on-disk row keeps the id — we only shape the
-// outgoing payload here. Returns null when the stored snapshot is missing or not an object.
+/* Returns a copy of the column state with the datatype id changed to its name (e.g. 1 -> "Integer").
+   Returns null if the state is missing or not an object. */
 export function NormalizeColumnState(
     state: ColumnStateEntity | null
 ): NormalizedColumnStateEntity | null {

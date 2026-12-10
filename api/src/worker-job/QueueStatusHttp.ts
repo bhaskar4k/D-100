@@ -10,12 +10,14 @@ const JobHttpPort = Number(process.env.JOB_HTTP_PORT) || 3100;
 const JobStatusEndpoint = "/" + process.env.JOB_STATUS_ENDPOINT || "/queue-status";
 
 
+/* Returns each registered queue's waiting and running job counts. */
 async function GetQueueStatus(): Promise<QueueStatus[]> {
     const channel = GetRabbitMqChannel();
     const descriptors = QueueRegistry.GetAll();
     const results: QueueStatus[] = [];
 
     for (const Q of descriptors) {
+        // Reads how many messages are waiting in the queue
         let inQueue = 0;
 
         try {
@@ -37,6 +39,7 @@ async function GetQueueStatus(): Promise<QueueStatus[]> {
 }
 
 
+/* Starts the job server's HTTP endpoint that returns queue status to the api. */
 export function StartQueueStatusHttpServer(): http.Server {
     const server = http.createServer(async (req, res) => {
         if (req.method === "GET" && req.url === JobStatusEndpoint) {
@@ -61,8 +64,7 @@ export function StartQueueStatusHttpServer(): http.Server {
         void Logger.Info(`Job Server Running At ${JobHttpHost}:${JobHttpPort}.`);
     });
 
-    // SIGINT / SIGTERM: WorkerJobManager already drains jobs and exits. We attach here so
-    // the socket closes cleanly before exit, avoiding a brief port-in-use on fast restarts.
+    // Closes the server on shutdown so the port is freed quickly
     const closeServer = (signal: string) => {
         console.log(`Job Status HTTP: closing on ${signal}...`);
         server.close(() => {

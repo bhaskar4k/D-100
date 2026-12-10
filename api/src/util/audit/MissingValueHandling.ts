@@ -3,6 +3,7 @@ import { MissingValueHandlingExtraData } from "../../entity/audit/MissingValueHa
 import { ColumnStateEntity } from "../../entity/audit/Common";
 
 
+/* Builds a column-state snapshot from a T_COLUMN row. */
 export function BuildColumnStateFromRow(row: {
     type: number;
     nullable: number;
@@ -18,6 +19,7 @@ export function BuildColumnStateFromRow(row: {
 }
 
 
+/* Builds a column-state snapshot from the metadata Python returns. */
 export function BuildColumnStateFromMetadata(
     datatype: number,
     nullable: boolean,
@@ -33,6 +35,7 @@ export function BuildColumnStateFromMetadata(
 }
 
 
+/* Builds the extra_data saved with a missing-value handling history row. */
 export function BuildMissingValueHandlingExtraData(
     replacementStrategy: string,
     constantValue: string | null
@@ -44,8 +47,7 @@ export function BuildMissingValueHandlingExtraData(
 }
 
 
-// Pulls `replacement_strategy` off a parsed `extra_data` object. Returns null when it's
-// missing, empty, or the object is malformed.
+/* Returns replacement_strategy from parsed extra_data, or null if it's missing or invalid. */
 export function ExtractReplacementStrategyEnumFromExtraData(extraData: unknown): string | null {
     if (!extraData || typeof extraData !== "object" || Array.isArray(extraData)) {
         return null;
@@ -55,14 +57,13 @@ export function ExtractReplacementStrategyEnumFromExtraData(extraData: unknown):
 }
 
 
-// Returns a shallow copy of extra_data with `replacement_strategy` removed. The strategy is
-// lifted to its own top-level `replacement_strategy_name` on the response, so keeping it on
-// extra_data would duplicate the field in the client payload.
+/* Returns a copy of extra_data without replacement_strategy,
+   since the response already has it as replacement_strategy_name. */
 export function StripReplacementStrategyFromExtraData(extraData: unknown): unknown {
     if (!extraData || typeof extraData !== "object" || Array.isArray(extraData)) {
         return extraData;
     }
     const { replacement_strategy, ...rest } = extraData as { replacement_strategy?: unknown } & Record<string, unknown>;
-    void replacement_strategy; // keeps TS from flagging the destructured var as unused
+    void replacement_strategy; // Marks the removed field as used
     return rest;
 }

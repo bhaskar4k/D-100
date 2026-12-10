@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { ConnectionPool } from "../database";
 
+/* Runs T_DELETED_DATASET.sql to create the T_DELETED_DATASET table. */
 export async function ExecuteTDeletedDatasetScript(): Promise<void> {
     const sqlFilePath = resolve(
         process.cwd(),

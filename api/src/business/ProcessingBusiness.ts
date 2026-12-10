@@ -8,6 +8,8 @@ const JobStatusTimeoutMs = Number(process.env.JOB_STATUS_TIMEOUT_MS) || 3000;
 
 
 export class ProcessingBusiness {
+    /* Fetches queue status from the job server over HTTP.
+       Returns an empty list if the job server can't be reached. */
     static async GetQueueStatus(): Promise<QueueStatus[]> {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), JobStatusTimeoutMs);
